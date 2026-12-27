@@ -1,0 +1,553 @@
+
+/* =========================================
+   EFFECT WING — IMAGE LAYER PANEL
+   Responsive | Desktop | Tablet | Mobile
+========================================= */
+
+.timeline-layer-panel {
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+
+  display: grid;
+  grid-template-rows: 36px minmax(0, 1fr);
+
+  background: #171d18;
+  color: #f1f3f8;
+
+  border-top: 1px solid #303830;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.timeline-layer-panel *,
+.timeline-layer-panel *::before,
+.timeline-layer-panel *::after {
+  box-sizing: border-box;
+}
+
+/* =========================================
+   HEADER
+========================================= */
+
+.timeline-header {
+  width: 100%;
+  min-width: 0;
+  height: 36px;
+
+  padding: 0 12px;
+
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+
+  border-bottom: 1px solid #292d3c;
+}
+
+.timeline-title {
+  min-width: 0;
+
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.timeline-title svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+
+.timeline-count {
+  padding: 2px 7px;
+
+  border-radius: 10px;
+
+  background: #303548;
+  color: #aeb5c7;
+
+  font-size: 10px;
+  font-weight: 500;
+}
+
+/* Header actions */
+
+.timeline-actions {
+  flex: 0 0 auto;
+
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+/* Import */
+
+.timeline-import-btn {
+  width: 34px;
+  height: 30px;
+
+  display: grid;
+  place-items: center;
+
+  padding: 0;
+
+  background: #285b39;
+  color: #a3ffb5;
+
+  border: 1px solid #55b978;
+  border-radius: 7px;
+
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.timeline-import-btn svg {
+  width: 19px;
+  height: 19px;
+  stroke-width: 2.3;
+}
+
+.timeline-import-btn:hover {
+  background: #34784a;
+  color: white;
+}
+
+/* Close */
+
+.timeline-close-btn {
+  width: 30px;
+  height: 30px;
+
+  display: grid;
+  place-items: center;
+
+  padding: 0;
+
+  border: none;
+  border-radius: 6px;
+
+  background: #292e40;
+  color: #aeb5c7;
+
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.timeline-close-btn:hover {
+  background: #39443a;
+  color: #79df70;
+}
+
+.timeline-close-btn svg {
+  width: 17px;
+  height: 17px;
+}
+
+/* =========================================
+   HORIZONTAL LAYER TRACK
+========================================= */
+
+.timeline-track {
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+
+  gap: 8px;
+  padding: 6px 10px;
+
+  overflow-x: auto;
+  overflow-y: hidden;
+
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+
+  scrollbar-width: thin;
+}
+
+/* =========================================
+   INDIVIDUAL LAYER CARD
+========================================= */
+
+.timeline-layer {
+  flex: 0 0 175px;
+
+  width: 175px;
+  min-width: 0;
+  height: 42px;
+
+  padding: 4px 6px;
+
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 5px;
+
+  border: 1px solid transparent;
+  border-radius: 7px;
+
+  background: transparent;
+
+  cursor: pointer;
+
+  transition:
+    background 0.2s ease,
+    border-color 0.2s ease;
+}
+
+.timeline-layer:hover {
+  background: #2b352c;
+}
+
+.timeline-layer.selected {
+  background: #293b2b;
+  border-color: #79df70;
+}
+
+.timeline-layer.selected:hover {
+  background: #304633;
+}
+
+/* =========================================
+   THUMBNAIL
+========================================= */
+
+.timeline-thumbnail {
+  flex: 0 0 30px;
+
+  width: 30px;
+  height: 30px;
+
+  display: grid;
+  place-items: center;
+
+  overflow: hidden;
+
+  border-radius: 5px;
+  background: #0c0d12;
+}
+
+.timeline-thumbnail img {
+  display: block;
+
+  width: 100%;
+  height: 100%;
+
+  object-fit: contain;
+}
+
+.timeline-thumbnail svg {
+  width: 17px;
+  height: 17px;
+
+  color: #79df70;
+  stroke-width: 2;
+}
+
+.timeline-layer:not(.selected) .timeline-thumbnail {
+  border: 1px solid #303830;
+}
+
+.timeline-layer.selected .timeline-thumbnail {
+  border: 1px solid #79df70;
+}
+
+/* =========================================
+   LAYER NAME
+========================================= */
+
+.timeline-clip-name {
+  flex: 1 1 auto;
+
+  min-width: 0;
+
+  display: block;
+
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+
+  color: #dce5dd;
+
+  font-size: 10px;
+  font-weight: 500;
+}
+
+.timeline-layer.selected .timeline-clip-name {
+  color: #a3ffb5;
+}
+
+/* =========================================
+   LAYER ACTION BUTTONS
+========================================= */
+
+.timeline-visibility,
+.timeline-duplicate,
+.timeline-delete {
+  flex: 0 0 27px;
+
+  width: 27px;
+  min-width: 27px;
+  height: 28px;
+
+  display: grid;
+  place-items: center;
+
+  padding: 0;
+
+  border: none;
+  border-radius: 5px;
+
+  background: transparent;
+  color: #aab2c4;
+
+  cursor: pointer;
+
+  transition:
+    background 0.2s ease,
+    color 0.2s ease;
+}
+
+/* Button icons */
+
+.timeline-visibility svg,
+.timeline-duplicate svg,
+.timeline-delete svg {
+  width: 15px;
+  height: 15px;
+  stroke-width: 2;
+}
+
+/* Visibility */
+
+.timeline-visibility:hover {
+  color: #79df70;
+  background: #353c50;
+}
+
+/* Duplicate */
+
+.timeline-duplicate:hover {
+  color: #22c55e;
+  background: rgba(34, 197, 94, 0.15);
+}
+
+/* Delete */
+
+.timeline-delete:hover {
+  color: #ef4444;
+  background: rgba(239, 68, 68, 0.15);
+}
+
+/* Active state */
+
+.timeline-visibility:active,
+.timeline-duplicate:active,
+.timeline-delete:active {
+  transform: scale(0.94);
+}
+
+/* Keyboard focus */
+
+.timeline-visibility:focus-visible,
+.timeline-duplicate:focus-visible,
+.timeline-delete:focus-visible {
+  outline: 2px solid #79df70;
+  outline-offset: 1px;
+}
+
+/* =========================================
+   EMPTY STATE
+========================================= */
+
+.timeline-empty {
+  flex: 1 0 100%;
+
+  min-width: 100%;
+  min-height: 35px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+
+  color: #858da1;
+  font-size: 11px;
+  text-align: center;
+}
+
+/* =========================================
+   SCROLLBARS
+========================================= */
+
+.timeline-track::-webkit-scrollbar {
+  height: 4px;
+}
+
+.timeline-track::-webkit-scrollbar-thumb {
+  background: #454b60;
+  border-radius: 10px;
+}
+
+.timeline-track::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* =========================================
+   TABLET
+========================================= */
+
+@media (min-width: 601px) and (max-width: 1000px) {
+  .timeline-header {
+    padding: 0 10px;
+  }
+
+  .timeline-layer {
+    flex-basis: 170px;
+    width: 170px;
+  }
+
+  .timeline-track {
+    gap: 7px;
+  }
+}
+
+/* =========================================
+   MOBILE
+========================================= */
+
+@media (max-width: 600px) {
+  .timeline-layer-panel {
+    grid-template-rows: 36px minmax(0, 1fr);
+  }
+
+  .timeline-header {
+    height: 36px;
+    padding: 0 8px;
+    gap: 6px;
+  }
+
+  .timeline-title {
+    gap: 6px;
+    font-size: 11px;
+  }
+
+  .timeline-title svg {
+    width: 15px;
+    height: 15px;
+  }
+
+  .timeline-actions {
+    gap: 5px;
+  }
+
+  .timeline-import-btn,
+  .timeline-close-btn {
+    width: 30px;
+    height: 29px;
+  }
+
+  .timeline-track {
+    gap: 7px;
+    padding: 5px 7px;
+  }
+
+  .timeline-layer {
+    flex-basis: 165px;
+    width: 165px;
+    height: 42px;
+    padding: 4px 5px;
+    gap: 4px;
+  }
+
+  .timeline-thumbnail {
+    flex-basis: 28px;
+    width: 28px;
+    height: 28px;
+  }
+
+  .timeline-clip-name {
+    font-size: 10px;
+  }
+
+  .timeline-visibility,
+  .timeline-duplicate,
+  .timeline-delete {
+    flex-basis: 25px;
+    width: 25px;
+    min-width: 25px;
+    height: 29px;
+  }
+
+  .timeline-visibility svg,
+  .timeline-duplicate svg,
+  .timeline-delete svg {
+    width: 14px;
+    height: 14px;
+  }
+}
+
+/* =========================================
+   VERY NARROW PHONES
+========================================= */
+
+@media (max-width: 360px) {
+  .timeline-header {
+    padding: 0 6px;
+  }
+
+  .timeline-layer {
+    flex-basis: 155px;
+    width: 155px;
+    gap: 3px;
+  }
+
+  .timeline-thumbnail {
+    flex-basis: 26px;
+    width: 26px;
+    height: 26px;
+  }
+
+  .timeline-visibility,
+  .timeline-duplicate,
+  .timeline-delete {
+    flex-basis: 23px;
+    width: 23px;
+    min-width: 23px;
+  }
+
+  .timeline-clip-name {
+    font-size: 9px;
+  }
+}
+
+/* =========================================
+   TOUCH AND ACCESSIBILITY
+========================================= */
+
+.timeline-layer-panel button {
+  -webkit-tap-highlight-color: transparent;
+}
+
+.timeline-layer-panel button:focus-visible {
+  outline: 2px solid #79df70;
+  outline-offset: 2px;
+}
+
+@media (hover: none) {
+  .timeline-layer:hover {
+    background: transparent;
+  }
+
+  .timeline-layer.selected:hover {
+    background: #304633;
+  }
+}

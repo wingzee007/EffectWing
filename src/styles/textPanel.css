@@ -1,0 +1,378 @@
+
+/* =====================================
+   EFFECT WING - TEXT PANEL
+===================================== */
+
+.text-panel {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+
+  padding: 16px;
+
+  background: #080b09;
+  color: #f1f5f2;
+
+  box-sizing: border-box;
+
+  overflow-y: auto;
+  overflow-x: hidden;
+
+  scrollbar-width: thin;
+  scrollbar-color: #354239 transparent;
+}
+
+.text-panel::-webkit-scrollbar {
+  width: 5px;
+}
+
+.text-panel::-webkit-scrollbar-thumb {
+  background: #354239;
+  border-radius: 10px;
+}
+
+/* =====================================
+   HEADER
+===================================== */
+
+.text-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+
+  padding-bottom: 11px;
+
+  border-bottom: 1px solid #29332c;
+
+  flex-shrink: 0;
+}
+
+.text-panel-header h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.text-panel-header span {
+  color: #35d98a;
+  font-size: 11px;
+}
+
+/* =====================================
+   CONTROL GROUPS
+===================================== */
+
+.text-control-group {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+
+  min-width: 0;
+  flex-shrink: 0;
+}
+
+.text-control-group label {
+  color: #a0aaa3;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+/* =====================================
+   TEXT INPUT
+===================================== */
+
+.text-control-group textarea {
+  width: 100%;
+  min-height: 65px;
+  max-height: 130px;
+
+  padding: 10px;
+
+  resize: vertical;
+
+  border: 1px solid #29332c;
+  border-radius: 8px;
+
+  outline: none;
+
+  background: #151b17;
+  color: #f1f5f2;
+
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.5;
+
+  box-sizing: border-box;
+}
+
+.text-control-group textarea:focus,
+.text-control-group select:focus {
+  border-color: #35d98a;
+}
+
+/* =====================================
+   FONT SELECT
+===================================== */
+
+.text-control-group select {
+  width: 100%;
+  min-width: 0;
+  height: 40px;
+
+  padding: 0 10px;
+
+  border: 1px solid #29332c;
+  border-radius: 8px;
+
+  outline: none;
+
+  background: #151b17;
+  color: #f1f5f2;
+
+  font-size: 12px;
+
+  cursor: pointer;
+}
+
+/* =====================================
+   FONT SIZE
+===================================== */
+
+.text-size-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.text-size-heading span {
+  color: #35d98a;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.text-control-group input[type="range"] {
+  width: 100%;
+  min-height: 24px;
+
+  accent-color: #35d98a;
+  cursor: pointer;
+}
+
+/* =====================================
+   COLOR
+===================================== */
+
+.text-color-control {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+
+  min-height: 40px;
+}
+
+.text-color-control input[type="color"] {
+  width: 42px;
+  height: 38px;
+
+  padding: 3px;
+
+  border: 1px solid #29332c;
+  border-radius: 7px;
+
+  background: #151b17;
+
+  cursor: pointer;
+}
+
+.text-color-control span {
+  color: #a0aaa3;
+  font-size: 12px;
+  text-transform: uppercase;
+}
+
+/* =====================================
+   ALIGNMENT AND STYLE BUTTONS
+===================================== */
+
+.text-alignment-controls,
+.text-style-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+
+.text-alignment-controls button,
+.text-style-controls button {
+  width: 40px;
+  height: 38px;
+
+  display: grid;
+  place-items: center;
+
+  border: 1px solid #29332c;
+  border-radius: 7px;
+
+  background: #151b17;
+  color: #a0aaa3;
+
+  cursor: pointer;
+
+  transition:
+    background 0.2s ease,
+    color 0.2s ease,
+    border-color 0.2s ease;
+}
+
+.text-alignment-controls button:hover,
+.text-style-controls button:hover {
+  background: #202a23;
+  color: #ffffff;
+}
+
+.text-alignment-controls button.active,
+.text-style-controls button.active {
+  background: rgba(53, 217, 138, 0.14);
+  border-color: #35d98a;
+  color: #35d98a;
+}
+
+.text-alignment-controls button:focus-visible,
+.text-style-controls button:focus-visible {
+  outline: 2px solid #35d98a;
+  outline-offset: 2px;
+}
+
+/* =====================================
+   TEXT BACKGROUND
+===================================== */
+
+.text-background-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.text-background-heading input[type="checkbox"] {
+  width: 19px;
+  height: 19px;
+
+  accent-color: #35d98a;
+
+  cursor: pointer;
+}
+
+/* =====================================
+   TABLET
+===================================== */
+
+@media (min-width: 601px) and (max-width: 1000px) {
+  .text-panel {
+    padding: 14px;
+    gap: 14px;
+  }
+
+  .text-control-group textarea {
+    min-height: 60px;
+  }
+}
+
+/* =====================================
+   MOBILE
+===================================== */
+
+@media (max-width: 600px) {
+  .text-panel {
+    height: 100%;
+    gap: 13px;
+    padding: 12px;
+  }
+
+  .text-panel-header h3 {
+    font-size: 13px;
+  }
+
+  .text-control-group {
+    gap: 8px;
+  }
+
+  .text-control-group textarea {
+    min-height: 55px;
+    max-height: 110px;
+    font-size: 13px;
+  }
+
+  .text-control-group select {
+    height: 42px;
+  }
+
+  .text-color-control input[type="color"] {
+    width: 44px;
+    height: 40px;
+  }
+
+  .text-alignment-controls button,
+  .text-style-controls button {
+    width: 42px;
+    height: 40px;
+  }
+}
+
+/* =====================================
+   SMALL PHONES
+===================================== */
+
+@media (max-width: 360px) {
+  .text-panel {
+    gap: 11px;
+    padding: 10px;
+  }
+
+  .text-control-group textarea {
+    min-height: 50px;
+  }
+
+  .text-alignment-controls,
+  .text-style-controls {
+    gap: 7px;
+  }
+
+  .text-alignment-controls button,
+  .text-style-controls button {
+    width: 38px;
+    height: 38px;
+  }
+}
+
+/* =====================================
+   SHORT SCREENS
+===================================== */
+
+@media (max-height: 600px) {
+  .text-panel {
+    gap: 10px;
+    padding-top: 10px;
+    padding-bottom: 10px;
+  }
+
+  .text-control-group {
+    gap: 6px;
+  }
+
+  .text-control-group textarea {
+    min-height: 48px;
+    max-height: 85px;
+  }
+
+  .text-control-group select {
+    height: 35px;
+  }
+}

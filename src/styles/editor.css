@@ -1,0 +1,615 @@
+
+/* =========================================
+   EFFECT WING - MAIN EDITOR
+   RESPONSIVE DESKTOP / TABLET / MOBILE
+========================================= */
+
+.editor-page {
+  width: 100%;
+  height: 100dvh;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: #101310;
+  color: #ffffff;
+  font-family: Arial, sans-serif;
+  box-sizing: border-box;
+}
+
+/* =========================================
+   TOP HEADER
+========================================= */
+
+.editor-header {
+  flex: 0 0 62px;
+  width: 100%;
+  min-width: 0;
+  height: 62px;
+  padding: 0 18px;
+
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+
+  background: #080b09;
+  border-bottom: 1px solid #29332c;
+  box-sizing: border-box;
+  z-index: 10;
+}
+
+.editor-header button {
+  flex-shrink: 0;
+}
+
+.editor-project-info {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.editor-project-info h2 {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.editor-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* =========================================
+   MAIN EDITOR WORKSPACE
+========================================= */
+
+.editor-workspace {
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+
+  display: grid;
+
+  grid-template-columns:
+    minmax(0, 1fr)
+    minmax(300px, 340px);
+
+  grid-template-rows:
+    minmax(0, 1fr)
+    minmax(82px, 108px);
+
+  grid-template-areas:
+    "canvas editor"
+    "layers layers";
+
+  gap: 0;
+
+  overflow: hidden;
+  background: #101310;
+  box-sizing: border-box;
+}
+
+/* =========================================
+   CANVAS CONTAINER
+========================================= */
+
+.canvas-container {
+  grid-area: canvas;
+
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  padding: 14px;
+  overflow: hidden;
+
+  background-color: #101310;
+
+  background-image:
+    radial-gradient(#29332c 0.8px, transparent 0.8px);
+
+  background-size: 18px 18px;
+  box-sizing: border-box;
+}
+
+/* =========================================
+   CANVAS STAGE
+========================================= */
+
+.canvas-stage {
+  position: relative;
+
+  flex: 0 1 auto;
+
+  width: auto;
+  height: 100%;
+
+  aspect-ratio: var(--canvas-ratio);
+
+  max-width: 100%;
+  max-height: 100%;
+
+  margin: auto;
+
+  transform-origin: center center;
+
+  box-sizing: border-box;
+}
+
+/* Actual project canvas */
+
+.editor-canvas {
+  display: block;
+
+  width: 100%;
+  height: 100%;
+
+  max-width: 100%;
+  max-height: 100%;
+
+  object-fit: fill;
+  user-select: none;
+}
+
+/* =========================================
+   CANVAS ZOOM CONTROLS
+========================================= */
+
+.canvas-zoom-controls {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+
+  z-index: 5;
+
+  display: flex;
+  align-items: center;
+  gap: 6px;
+
+  padding: 5px;
+
+  background: rgba(8, 11, 9, 0.92);
+  border: 1px solid #29332c;
+  border-radius: 10px;
+  backdrop-filter: blur(8px);
+}
+
+.canvas-zoom-controls button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  min-width: 32px;
+  min-height: 32px;
+
+  border: none;
+  border-radius: 6px;
+
+  background: transparent;
+  color: #ffffff;
+
+  cursor: pointer;
+}
+
+.canvas-zoom-controls button:hover {
+  background: #202a23;
+  color: #35d98a;
+}
+
+/* =========================================
+   SELECTION OVERLAY
+========================================= */
+
+.selection-overlay {
+  position: absolute;
+  z-index: 4;
+
+  border: 1px solid #35d98a;
+
+  box-sizing: border-box;
+  touch-action: none;
+  cursor: move;
+}
+
+.transform-handle {
+  position: absolute;
+
+  width: 10px;
+  height: 10px;
+
+  background: #ffffff;
+  border: 2px solid #35d98a;
+  border-radius: 50%;
+
+  transform: translate(-50%, -50%);
+
+  box-sizing: border-box;
+}
+
+.transform-rotate-handle {
+  position: absolute;
+
+  top: -28px;
+  left: 50%;
+
+  width: 12px;
+  height: 12px;
+
+  background: #35d98a;
+  border: 2px solid #ffffff;
+  border-radius: 50%;
+
+  transform: translateX(-50%);
+
+  cursor: grab;
+}
+
+/* =========================================
+   RIGHT EDITING PANEL
+========================================= */
+
+.transform-dock,
+.text-panel {
+  grid-area: editor;
+
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+
+  border-top: none;
+  border-left: 1px solid #29332c;
+
+  overflow-x: hidden;
+  box-sizing: border-box;
+}
+
+/* =========================================
+   LAYER PANEL
+========================================= */
+
+.timeline-layer-panel {
+  grid-area: layers;
+
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+
+  border-top: 1px solid #29332c;
+
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+/* =========================================
+   WORKSPACE WITHOUT LAYER PANEL
+========================================= */
+
+.editor-workspace.panel-closed {
+  grid-template-rows: minmax(0, 1fr);
+
+  grid-template-areas:
+    "canvas editor";
+}
+
+.editor-workspace.panel-closed .canvas-container {
+  grid-area: canvas;
+}
+
+.editor-workspace.panel-closed .transform-dock,
+.editor-workspace.panel-closed .text-panel {
+  grid-area: editor;
+}
+
+/* =========================================
+   BOTTOM EDITOR TOOLBAR
+========================================= */
+
+.editor-toolbar {
+  flex: 0 0 66px;
+
+  width: 100%;
+  min-width: 0;
+  height: 66px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+
+  padding: 6px 12px;
+
+  background: #080b09;
+  border-top: 1px solid #29332c;
+
+  overflow-x: auto;
+  overflow-y: hidden;
+
+  scrollbar-width: none;
+  box-sizing: border-box;
+  z-index: 10;
+}
+
+.editor-toolbar::-webkit-scrollbar {
+  display: none;
+}
+
+.editor-toolbar button {
+  flex: 0 1 100px;
+  min-width: 64px;
+  min-height: 44px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+
+  border: 1px solid transparent;
+  border-radius: 9px;
+
+  background: transparent;
+  color: #a0aaa3;
+
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.editor-toolbar button:hover,
+.editor-toolbar button.active {
+  color: #35d98a;
+  background: rgba(53, 217, 138, 0.12);
+  border-color: rgba(53, 217, 138, 0.3);
+}
+
+/* =========================================
+   HIDDEN FILE INPUT
+========================================= */
+
+.editor-page input[type="file"] {
+  display: none;
+}
+
+/* =========================================
+   FULL-SCREEN WORKSPACES
+========================================= */
+
+.crop-workspace,
+.effects-page,
+.adjustments-workspace,
+.export-workspace {
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+/* =========================================
+   TABLET LAYOUT
+========================================= */
+
+@media (min-width: 601px) and (max-width: 1000px) {
+
+  .editor-header {
+    flex-basis: 58px;
+    height: 58px;
+    padding: 0 14px;
+  }
+
+  .editor-workspace {
+    grid-template-columns: minmax(0, 1fr);
+
+    grid-template-rows:
+      minmax(220px, 1fr)
+      minmax(190px, 34%)
+      minmax(76px, 96px);
+
+    grid-template-areas:
+      "canvas"
+      "editor"
+      "layers";
+  }
+
+  .editor-workspace.panel-closed {
+    grid-template-rows:
+      minmax(220px, 1fr)
+      minmax(190px, 34%);
+
+    grid-template-areas:
+      "canvas"
+      "editor";
+  }
+
+  .canvas-container {
+    padding: 10px;
+  }
+
+  .transform-dock,
+  .text-panel {
+    border-left: none;
+    border-top: 1px solid #29332c;
+  }
+
+  .editor-toolbar {
+    flex-basis: 62px;
+    height: 62px;
+  }
+}
+
+/* =========================================
+   MOBILE LAYOUT
+========================================= */
+
+@media (max-width: 600px) {
+
+  .editor-header {
+    flex: 0 0 54px;
+    height: 54px;
+
+    padding: 0 10px;
+    gap: 6px;
+  }
+
+  .editor-project-info {
+    gap: 6px;
+  }
+
+  .editor-project-info h2 {
+    font-size: 13px;
+  }
+
+  .editor-header-actions {
+    gap: 4px;
+  }
+
+  .editor-workspace {
+    grid-template-columns: minmax(0, 1fr);
+
+    grid-template-rows:
+      minmax(150px, 1fr)
+      minmax(145px, 34dvh)
+      minmax(70px, 78px);
+
+    grid-template-areas:
+      "canvas"
+      "editor"
+      "layers";
+  }
+
+  .editor-workspace.panel-closed {
+    grid-template-rows:
+      minmax(150px, 1fr)
+      minmax(145px, 34dvh);
+
+    grid-template-areas:
+      "canvas"
+      "editor";
+  }
+
+  .canvas-container {
+    padding: 6px;
+  }
+
+  .canvas-zoom-controls {
+    top: 6px;
+    right: 6px;
+    gap: 3px;
+    padding: 3px;
+  }
+
+  .canvas-zoom-controls button {
+    min-width: 29px;
+    min-height: 29px;
+  }
+
+  .transform-handle {
+    width: 12px;
+    height: 12px;
+  }
+
+  .transform-rotate-handle {
+    width: 14px;
+    height: 14px;
+  }
+
+  .transform-dock,
+  .text-panel {
+    border-left: none;
+    border-top: 1px solid #29332c;
+  }
+
+  .editor-toolbar {
+    flex: 0 0 66px;
+    height: 66px;
+
+    justify-content: flex-start;
+    gap: 4px;
+
+    padding: 5px 6px;
+  }
+
+  .editor-toolbar button {
+    flex: 0 0 66px;
+    min-width: 66px;
+    min-height: 48px;
+
+    flex-direction: column;
+    gap: 3px;
+
+    font-size: 10px;
+  }
+}
+
+/* =========================================
+   SMALL MOBILE
+========================================= */
+
+@media (max-width: 360px) {
+
+  .editor-header {
+    padding: 0 7px;
+  }
+
+  .editor-project-info h2 {
+    font-size: 12px;
+  }
+
+  .editor-workspace {
+    grid-template-rows:
+      minmax(135px, 1fr)
+      minmax(135px, 34dvh)
+      minmax(68px, 74px);
+  }
+
+  .editor-workspace.panel-closed {
+    grid-template-rows:
+      minmax(135px, 1fr)
+      minmax(135px, 34dvh);
+  }
+
+  .editor-toolbar button {
+    flex-basis: 60px;
+    min-width: 60px;
+  }
+}
+
+/* =========================================
+   SHORT LANDSCAPE SCREENS
+========================================= */
+
+@media (max-height: 500px) and (max-width: 900px) {
+
+  .editor-header {
+    flex-basis: 46px;
+    height: 46px;
+  }
+
+  .editor-workspace {
+    grid-template-rows:
+      minmax(110px, 1fr)
+      minmax(115px, 35%)
+      minmax(60px, 68px);
+  }
+
+  .editor-workspace.panel-closed {
+    grid-template-rows:
+      minmax(110px, 1fr)
+      minmax(115px, 35%);
+  }
+
+  .editor-toolbar {
+    flex-basis: 54px;
+    height: 54px;
+  }
+}

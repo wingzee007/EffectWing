@@ -1,0 +1,1512 @@
+
+/* =====================================================
+   EFFECT WING — EFFECTS PAGE
+   Responsive layout | Mobile | Tablet | Desktop
+===================================================== */
+
+.effects-page {
+  flex: 1 1 auto;
+  width: 100%;
+  height: auto;
+  min-width: 0;
+  min-height: 0;
+
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows:
+    46px
+    minmax(0, 1fr)
+    auto
+    minmax(0, 1fr);
+
+  overflow: hidden;
+  background: #111722;
+  color: #f1f5f9;
+  font-family: Arial, sans-serif;
+  box-sizing: border-box;
+}
+
+.effects-page *,
+.effects-page *::before,
+.effects-page *::after {
+  box-sizing: border-box;
+}
+
+/* =====================================================
+   HEADER
+===================================================== */
+
+.effects-header {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 14px;
+
+  background: #151d29;
+  border-bottom: 1px solid #293342;
+}
+
+.effects-heading {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: #65df9a;
+}
+
+.effects-heading h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.effects-close-btn {
+  flex: 0 0 34px;
+  width: 34px;
+  height: 34px;
+
+  display: grid;
+  place-items: center;
+
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: #cbd5e1;
+  cursor: pointer;
+}
+
+.effects-close-btn:hover {
+  background: #283444;
+}
+
+/* =====================================================
+   CANVAS PREVIEW
+   Occupies approximately 50% of available workspace
+===================================================== */
+
+.effects-canvas-area {
+  min-width: 0;
+  min-height: 0;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  padding: 8px;
+  overflow: hidden;
+
+  background: #0c111a;
+}
+
+.effects-canvas-preview {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  overflow: hidden;
+}
+
+/* Keep the original project canvas proportions */
+
+.effects-canvas-preview .canvas-stage {
+  position: relative;
+
+  flex: 0 1 auto;
+  width: auto;
+  height: 100%;
+
+  max-width: 100%;
+  max-height: 100%;
+
+  min-width: 0;
+  min-height: 0;
+
+  aspect-ratio: var(--canvas-ratio, 9 / 16);
+  line-height: 0;
+}
+
+/* Actual canvas */
+
+.effects-canvas-preview .editor-canvas {
+  display: block;
+
+  width: 100%;
+  height: 100%;
+
+  max-width: none;
+  max-height: none;
+
+  object-fit: fill;
+}
+
+/* Keep other preview content contained */
+
+.effects-canvas-preview > img {
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.effects-no-image {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+
+  color: #8290a2;
+  font-size: 12px;
+}
+
+/* =====================================================
+   IMAGE SELECTION
+===================================================== */
+
+.effects-image-section {
+  min-width: 0;
+  flex-shrink: 0;
+
+  padding: 8px 12px 7px;
+
+  background: #151e2b;
+  border-top: 1px solid #293342;
+  border-bottom: 1px solid #293342;
+}
+
+.effects-section-heading,
+.effects-gallery-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+
+  margin-bottom: 7px;
+
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.effects-section-heading span:last-child,
+.effects-gallery-heading span {
+  color: #8290a2;
+  font-size: 10px;
+  font-weight: 400;
+}
+
+/* Horizontal image strip */
+
+.effects-image-strip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  touch-action: pan-x;
+
+  min-width: 0;
+  max-width: 100%;
+
+  overflow-x: auto;
+  overflow-y: hidden;
+
+  padding: 2px 1px 5px;
+
+  scrollbar-width: thin;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.effects-image-item {
+  flex: 0 0 48px;
+
+  width: 48px;
+  height: 48px;
+  padding: 2px;
+
+  border: 2px solid transparent;
+  border-radius: 8px;
+
+  background: #263447;
+  overflow: hidden;
+
+  cursor: pointer;
+}
+
+.effects-image-item.selected {
+  border-color: #42d889;
+  box-shadow: 0 0 0 1px rgba(66, 216, 137, 0.2);
+}
+
+.effects-image-item img {
+  display: block;
+
+  width: 100%;
+  height: 100%;
+
+  object-fit: cover;
+  border-radius: 4px;
+}
+
+.effects-image-empty,
+.effects-selected-name {
+  color: #8998aa;
+  font-size: 10px;
+}
+
+.effects-selected-name {
+  margin-top: 4px;
+
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* =====================================================
+   EFFECTS WORKSPACE
+===================================================== */
+
+.effects-workspace {
+  min-width: 0;
+  min-height: 0;
+
+  display: flex;
+  flex-direction: column;
+
+  padding: 8px 12px 7px;
+
+  overflow: hidden;
+  background: #111722;
+}
+
+/* =====================================================
+   SEARCH BAR
+===================================================== */
+
+.effects-search {
+  flex: 0 0 36px;
+
+  min-width: 0;
+
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  padding: 0 10px;
+  margin-bottom: 8px;
+
+  border: 1px solid #344153;
+  border-radius: 8px;
+
+  background: #1a2432;
+  color: #9baabd;
+}
+
+.effects-search input {
+  flex: 1;
+
+  width: 100%;
+  min-width: 0;
+
+  border: none;
+  outline: none;
+
+  background: transparent;
+  color: #f1f5f9;
+
+  font-family: inherit;
+  font-size: 12px;
+}
+
+.effects-search input::placeholder {
+  color: #8190a3;
+}
+
+.effects-search button {
+  flex: 0 0 26px;
+
+  width: 26px;
+  height: 26px;
+
+  display: grid;
+  place-items: center;
+
+  padding: 0;
+
+  border: none;
+  border-radius: 5px;
+
+  background: transparent;
+  color: #9baabd;
+
+  cursor: pointer;
+}
+
+/* =====================================================
+   CATEGORY NAVIGATION
+===================================================== */
+
+.effects-categories {
+  flex: 0 0 auto;
+
+  min-width: 0;
+  max-width: 100%;
+  touch-action: pan-x;
+
+  display: flex;
+  align-items: center;
+  gap: 6px;
+
+  padding-bottom: 8px;
+
+  overflow-x: auto;
+  overflow-y: hidden;
+
+  scrollbar-width: thin;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.effects-categories button {
+  flex: 0 0 auto;
+
+  min-height: 34px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+
+  padding: 7px 10px;
+
+  white-space: nowrap;
+
+  border: 1px solid #344153;
+  border-radius: 8px;
+
+  background: #202b3a;
+  color: #b9c5d4;
+
+  font-family: inherit;
+  font-size: 11px;
+
+  cursor: pointer;
+  transition: background 0.2s, border-color 0.2s;
+}
+
+.effects-categories button.active {
+  border-color: #3bc982;
+  background: #1c4937;
+  color: #70e8a7;
+}
+
+.effects-categories button:hover {
+  border-color: #3bc982;
+}
+
+/* =====================================================
+   EFFECT GALLERY
+===================================================== */
+
+.effects-gallery {
+  flex: 1 1 0;
+
+  min-width: 0;
+  min-height: 0;
+
+  overflow-x: hidden;
+  overflow-y: auto;
+
+  padding: 2px 2px 10px 0;
+
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.effects-gallery-heading h3 {
+  margin: 0;
+
+  color: #e5eaf0;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* Effects grid */
+
+.effects-grid {
+  display: grid;
+
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(90px, 1fr)
+  );
+
+  gap: 8px;
+}
+
+.effect-card {
+  min-width: 0;
+
+  display: flex;
+  flex-direction: column;
+
+  padding: 6px;
+
+  border: 1px solid #303e50;
+  border-radius: 8px;
+
+  background: #1a2533;
+  color: #e1e8f0;
+
+  cursor: pointer;
+
+  transition:
+    border-color 0.2s,
+    background 0.2s;
+}
+
+.effect-card:hover:not(:disabled) {
+  border-color: #3bc982;
+  background: #23372f;
+}
+
+.effect-card:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.effect-card-preview {
+  height: 42px;
+
+  display: grid;
+  place-items: center;
+
+  margin-bottom: 6px;
+
+  border-radius: 6px;
+
+  background: linear-gradient(
+    135deg,
+    #304d69,
+    #294b43,
+    #51416c
+  );
+
+  color: #a6ecc5;
+}
+
+.effect-card > span {
+  display: block;
+
+  font-size: 10px;
+  line-height: 1.3;
+  text-align: center;
+
+  overflow-wrap: anywhere;
+}
+
+.effects-no-results {
+  padding: 22px 10px;
+
+  text-align: center;
+  color: #8290a2;
+  font-size: 12px;
+}
+
+/* =====================================================
+   APPLIED EFFECTS
+===================================================== */
+
+.effects-applied-section {
+  flex: 0 1 28%;
+  min-width: 0;
+  min-height: 75px;
+  max-height: 42%;
+
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+
+  padding-top: 8px;
+  border-top: 1px solid #303b4b;
+}
+.effects-applied-section > .effects-gallery-heading {
+  flex: 0 0 auto;
+  margin-bottom: 6px;
+}
+
+/* Empty state */
+
+.effects-applied-empty {
+  flex: 0 0 auto;
+
+  min-height: 42px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+
+  padding: 7px;
+
+  border: 1px dashed #39495d;
+  border-radius: 8px;
+
+  color: #8290a2;
+  font-size: 10px;
+  text-align: center;
+}
+
+/* Collapse empty applied-effects area */
+
+.effects-applied-section:has(.effects-applied-empty) {
+  flex: 0 0 auto;
+  min-height: 0;
+  max-height: none;
+}
+
+/* Applied effects list */
+
+.effects-applied-list {
+  flex: 1 1 0;
+
+  min-width: 0;
+  min-height: 0;
+
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+
+  overflow-x: hidden;
+  overflow-y: auto;
+
+  margin-top: 5px;
+  padding: 2px 4px 10px 0;
+
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.effects-applied-item {
+  flex: 0 0 auto;
+
+  width: 100%;
+  min-width: 0;
+
+  overflow: hidden;
+
+  border: 1px solid #343d37;
+  border-radius: 8px;
+
+  background: #202522;
+}
+
+/* Applied effect header */
+
+.effects-applied-top {
+  width: 100%;
+  min-height: 48px;
+
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  padding: 8px 10px;
+}
+
+.effects-applied-info {
+  flex: 1;
+  min-width: 0;
+
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.effects-applied-info strong {
+  color: #f1f5f2;
+  font-size: 12px;
+  font-weight: 600;
+
+  overflow-wrap: anywhere;
+}
+
+.effects-applied-info small {
+  color: #91a097;
+  font-size: 10px;
+}
+
+/* =====================================================
+   EFFECT TOGGLE
+===================================================== */
+
+.effects-toggle {
+  flex: 0 0 34px;
+
+  width: 34px;
+  height: 19px;
+
+  display: flex;
+  align-items: center;
+
+  padding: 2px;
+
+  border: none;
+  border-radius: 20px;
+
+  background: #555d58;
+
+  cursor: pointer;
+}
+
+.effects-toggle span {
+  display: block;
+
+  width: 15px;
+  height: 15px;
+
+  border-radius: 50%;
+  background: #ffffff;
+
+  transition: transform 0.2s;
+}
+
+.effects-toggle.enabled {
+  background: #39b86b;
+}
+
+.effects-toggle.enabled span {
+  transform: translateX(15px);
+}
+
+/* =====================================================
+   EXPAND AND REMOVE BUTTONS
+===================================================== */
+
+.effect-expand-btn {
+  flex: 0 0 30px;
+
+  width: 30px;
+  height: 30px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  border: none;
+  border-radius: 7px;
+
+  background: transparent;
+  color: inherit;
+
+  cursor: pointer;
+}
+
+.effect-expand-btn:hover {
+  background: rgba(128, 128, 128, 0.15);
+}
+
+.effects-remove-btn {
+  flex: 0 0 28px;
+
+  width: 28px;
+  height: 30px;
+
+  display: grid;
+  place-items: center;
+
+  padding: 4px;
+
+  border: none;
+  border-radius: 6px;
+
+  background: transparent;
+  color: #a7b2aa;
+
+  cursor: pointer;
+}
+
+.effects-remove-btn:hover {
+  color: #ff6565;
+  background: rgba(255, 101, 101, 0.08);
+}
+
+/* =====================================================
+   EFFECT SETTINGS
+===================================================== */
+
+.effect-settings-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+
+  padding: 12px;
+
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: hidden;
+
+  border-top: 1px solid rgba(128, 128, 128, 0.18);
+}
+
+.effect-setting-control {
+  min-width: 0;
+
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.effect-setting-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+
+  font-size: 12px;
+}
+
+.effect-setting-heading strong {
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* =====================================================
+   SEGMENTED SLIDER
+===================================================== */
+
+.effect-segment-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.effect-step-btn {
+  flex: 0 0 28px;
+
+  width: 28px;
+  height: 28px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  border: 1px solid rgba(128, 128, 128, 0.25);
+  border-radius: 7px;
+
+  background: transparent;
+  color: inherit;
+
+  cursor: pointer;
+}
+
+.effect-step-btn:hover:not(:disabled) {
+  background: rgba(128, 128, 128, 0.18);
+}
+
+.effect-step-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.effect-segments {
+  flex: 1;
+  min-width: 0;
+
+  height: 25px;
+
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.effect-segment {
+  flex: 1;
+  min-width: 0;
+
+  height: 9px;
+  padding: 0;
+
+  border: none;
+  border-radius: 3px;
+
+  background: rgba(128, 128, 128, 0.25);
+
+  cursor: pointer;
+
+  transition:
+    background 0.15s ease,
+    height 0.15s ease;
+}
+
+.effect-segment.filled {
+  background: #48bd78;
+}
+
+.effect-segment:hover {
+  height: 14px;
+}
+
+.effect-setting-range {
+  display: flex;
+  justify-content: space-between;
+
+  color: var(--text-secondary, #999);
+  font-size: 10px;
+}
+
+/* =====================================================
+   COLOR AND SELECT CONTROLS
+===================================================== */
+
+.effect-color-input {
+  width: 100%;
+  height: 38px;
+
+  padding: 3px;
+
+  border: 1px solid rgba(128, 128, 128, 0.25);
+  border-radius: 7px;
+
+  background: transparent;
+
+  cursor: pointer;
+}
+
+.effect-select-input {
+  width: 100%;
+  min-height: 36px;
+
+  padding: 7px 10px;
+
+  border: 1px solid rgba(128, 128, 128, 0.25);
+  border-radius: 7px;
+
+  background: var(--panel-bg, #222);
+  color: inherit;
+
+  outline: none;
+}
+
+.effect-setting-toggle {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.effect-no-settings {
+  padding: 12px;
+
+  color: var(--text-secondary, #999);
+  font-size: 11px;
+}
+
+/* =====================================================
+   TABLETS AND SMALL LAPTOPS
+===================================================== */
+
+@media (min-width: 601px) {
+  .effects-header {
+    padding: 0 18px;
+  }
+
+  .effects-canvas-area {
+    padding: 12px;
+  }
+
+  .effects-image-section {
+    padding-left: 18px;
+    padding-right: 18px;
+  }
+
+  .effects-workspace {
+    padding-left: 18px;
+    padding-right: 18px;
+  }
+
+  .effects-grid {
+    grid-template-columns: repeat(
+      auto-fill,
+      minmax(110px, 1fr)
+    );
+
+    gap: 10px;
+  }
+
+  .effect-card-preview {
+    height: 52px;
+  }
+
+  .effect-card > span {
+    font-size: 11px;
+  }
+}
+
+/* =====================================================
+   MOBILE DEVICES
+===================================================== */
+
+@media (max-width: 600px) {
+  .effects-header {
+    padding: 0 10px;
+  }
+
+  .effects-heading h2 {
+    font-size: 15px;
+  }
+
+  .effects-canvas-area {
+    padding: 5px;
+  }
+
+  .effects-image-section {
+    padding: 7px 9px 5px;
+  }
+
+  .effects-image-item {
+    flex-basis: 44px;
+    width: 44px;
+    height: 44px;
+  }
+
+  .effects-workspace {
+    padding: 7px 9px 5px;
+  }
+
+  .effects-search {
+    flex-basis: 34px;
+    margin-bottom: 6px;
+  }
+
+  .effects-categories {
+    gap: 5px;
+    padding-bottom: 6px;
+  }
+
+  .effects-categories button {
+    min-height: 32px;
+    padding: 6px 9px;
+    font-size: 10px;
+  }
+
+  .effects-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .effect-card {
+    padding: 5px;
+  }
+
+  .effect-card-preview {
+    height: 38px;
+    margin-bottom: 5px;
+  }
+
+  .effect-card-preview svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  .effect-card > span {
+    font-size: 9px;
+  }
+
+  .effects-applied-section {
+    flex-basis: 28%;
+    min-height: 65px;
+  }
+
+  .effects-applied-top {
+    min-height: 44px;
+    padding: 7px 8px;
+  }
+
+  .effect-settings-panel {
+    padding: 10px;
+    gap: 12px;
+  }
+
+  .effect-segments {
+    gap: 2px;
+  }
+}
+
+/* =====================================================
+   VERY NARROW PHONES
+===================================================== */
+
+@media (max-width: 360px) {
+  .effects-workspace {
+    padding-left: 7px;
+    padding-right: 7px;
+  }
+
+  .effects-image-section {
+    padding-left: 7px;
+    padding-right: 7px;
+  }
+
+  .effects-grid {
+    gap: 5px;
+  }
+
+  .effects-categories button {
+    gap: 4px;
+    padding: 6px 8px;
+  }
+
+  .effects-applied-top {
+    gap: 6px;
+    padding-left: 7px;
+    padding-right: 7px;
+  }
+
+  .effects-applied-info strong {
+    font-size: 11px;
+  }
+}
+
+/* =====================================================
+   SHORT MOBILE SCREENS
+===================================================== */
+
+@media (max-width: 600px) and (max-height: 700px) {
+  .effects-header {
+    min-height: 42px;
+  }
+
+  .effects-workspace {
+    padding-top: 5px;
+  }
+
+  .effects-search {
+    flex-basis: 32px;
+    margin-bottom: 5px;
+  }
+
+  .effects-categories {
+    padding-bottom: 5px;
+  }
+
+  .effects-applied-section {
+    flex-basis: 25%;
+    min-height: 55px;
+  }
+
+  .effects-applied-top {
+    min-height: 40px;
+    padding-top: 5px;
+    padding-bottom: 5px;
+  }
+
+  .effect-settings-panel {
+    padding: 9px;
+    gap: 10px;
+  }
+}
+
+/* =====================================================
+   SHORT LANDSCAPE SCREENS
+===================================================== */
+
+@media (max-height: 500px) and (orientation: landscape) {
+  .effects-page {
+    grid-template-rows:
+      40px
+      minmax(0, 1fr)
+      auto
+      minmax(0, 1fr);
+  }
+
+  .effects-canvas-area {
+    padding: 4px;
+  }
+
+  .effects-image-section {
+    padding-top: 4px;
+    padding-bottom: 3px;
+  }
+
+  .effects-image-item {
+    flex-basis: 34px;
+    width: 34px;
+    height: 34px;
+  }
+
+  .effects-workspace {
+    padding-top: 5px;
+  }
+
+  .effects-search {
+    flex-basis: 30px;
+    margin-bottom: 4px;
+  }
+
+  .effects-categories {
+    padding-bottom: 4px;
+  }
+
+  .effects-applied-section {
+    flex-basis: 25%;
+    min-height: 45px;
+  }
+
+  .effects-applied-top {
+    min-height: 36px;
+    padding: 4px 7px;
+  }
+}
+
+/* =====================================================
+   TOUCH AND ACCESSIBILITY
+===================================================== */
+
+.effects-page button {
+  -webkit-tap-highlight-color: transparent;
+}
+
+.effects-page button:focus-visible,
+.effects-page input:focus-visible,
+.effects-page select:focus-visible {
+  outline: 2px solid #48bd78;
+  outline-offset: 2px;
+}
+
+@media (hover: none) {
+  .effects-categories button:hover,
+  .effect-card:hover:not(:disabled),
+  .effects-close-btn:hover {
+    background: initial;
+  }
+
+  .effects-categories button.active {
+    background: #1c4937;
+  }
+}
+
+
+
+/* =========================================
+   EFFECTS PAGE — DESKTOP LAYOUT
+   Canvas left | Controls right
+========================================= */
+
+@media (min-width: 1001px) {
+  .effects-page {
+    grid-template-columns: minmax(0, 1fr) minmax(320px, 380px);
+    grid-template-rows: 46px minmax(0, 1fr) auto;
+    grid-template-areas:
+      "header header"
+      "canvas controls"
+      "images controls";
+    height: 100%;
+    overflow: hidden;
+  }
+
+  .effects-header {
+    grid-area: header;
+  }
+
+  .effects-canvas-area {
+    grid-area: canvas;
+  }
+
+  .effects-image-section {
+    grid-area: images;
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .effects-workspace {
+    grid-area: controls;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    border-left: 1px solid #29332c;
+    overflow: hidden;
+  }
+
+  .effects-gallery {
+    flex: 1 1 0;
+    min-height: 120px;
+    overflow-y: auto;
+  }
+
+  .effects-applied-section {
+    flex: 0 0 clamp(190px, 34%, 300px);
+    min-height: 0;
+    max-height: none;
+    display: flex;
+    flex-direction: column;
+    margin-top: 8px;
+    padding-top: 12px;
+    border-top: 2px solid #3bc982;
+    background: #151e2b;
+    overflow: hidden;
+  }
+
+  .effects-applied-section > .effects-gallery-heading {
+    flex: 0 0 auto;
+    padding: 0 4px 9px;
+    margin-bottom: 5px;
+    border-bottom: 1px solid #344153;
+  }
+
+  .effects-applied-section > .effects-gallery-heading h3 {
+    color: #70e8a7;
+    font-size: 14px;
+  }
+
+  .effects-applied-list {
+    flex: 1 1 0;
+    min-height: 0;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 5px 5px 10px 0;
+  }
+
+  .effects-applied-item {
+    flex: 0 0 auto;
+    border-color: #3b5145;
+    background: #202c25;
+  }
+
+  .effects-applied-top {
+    min-height: 54px;
+  }
+
+  .effect-settings-panel {
+    max-height: 165px;
+    overflow-y: auto;
+  }
+
+  .effects-applied-section:has(.effects-applied-empty) {
+    flex-basis: 125px;
+  }
+}
+
+
+/* =========================================
+   TABLET
+========================================= */
+
+@media (min-width: 601px) and (max-width: 1000px) {
+  .effects-page {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows:
+      46px
+      minmax(0, 1fr)
+      auto
+      minmax(0, 1fr);
+  }
+
+  .effects-workspace {
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .effects-gallery {
+    flex: 1 1 0;
+    min-height: 100px;
+    overflow-y: auto;
+  }
+
+  .effects-applied-section,
+  .effects-applied-section:has(.effects-applied-empty) {
+    flex: 0 0 180px;
+    min-height: 180px;
+    max-height: 180px;
+    display: flex;
+    flex-direction: column;
+    border-top: 2px solid #3bc982;
+  }
+
+  .effects-applied-list {
+    flex: 1 1 0;
+    min-height: 0;
+    overflow-y: auto;
+  }
+}
+
+/* =========================================
+   PHONE — PRIORITIZE EFFECTS
+========================================= */
+
+@media (max-width: 600px) {
+  .effects-page {
+    grid-template-rows:
+      42px
+      minmax(110px, 0.75fr)
+      auto
+      minmax(285px, 1.25fr);
+  }
+
+  /* Remove Explore Effects heading */
+  .effects-section-heading {
+    display: none !important;
+  }
+
+  .effects-workspace {
+    min-height: 0;
+    padding: 7px 9px 5px;
+    gap: 7px;
+    overflow: hidden;
+  }
+
+  .effects-search {
+    flex: 0 0 34px;
+    margin-bottom: 0;
+  }
+
+  .effects-categories {
+    flex: 0 0 auto;
+    padding-bottom: 4px;
+  }
+
+  .effects-gallery {
+    flex: 1 1 0;
+    min-height: 55px;
+    overflow-y: auto;
+  }
+
+  /* Dedicated space for Applied Effects */
+  .effects-applied-section,
+  .effects-applied-section:has(.effects-applied-empty) {
+    flex: 0 0 175px;
+    min-height: 175px;
+    max-height: 175px;
+
+    display: flex;
+    flex-direction: column;
+
+    padding: 8px;
+    border-top: 2px solid #75d66b;
+    border-radius: 10px 10px 0 0;
+    background: #171d19;
+    overflow: hidden;
+  }
+
+  /* Compact heading */
+  .effects-applied-section > .effects-gallery-heading {
+    flex: 0 0 28px;
+    min-height: 28px;
+    margin-bottom: 4px;
+    padding: 0 4px;
+  }
+
+  .effects-applied-section .effects-gallery-heading h3 {
+    color: #70e8a7;
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  .effects-applied-section .effects-gallery-heading span {
+    font-size: 10px;
+  }
+
+  /* Applied effects list */
+  .effects-applied-list {
+    flex: 1 1 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    overflow-y: auto;
+    padding: 2px 2px 7px;
+  }
+
+  .effects-applied-item {
+    flex: 0 0 auto;
+    border: 1px solid #354238;
+    border-radius: 9px;
+    background: #202921;
+  }
+
+  .effects-applied-top {
+    min-height: 50px;
+    padding: 6px 8px;
+    gap: 8px;
+  }
+
+  .effects-applied-info strong {
+    font-size: 12px;
+  }
+
+  .effects-applied-info small {
+    font-size: 10px;
+  }
+
+  /* Touch-friendly controls */
+  .effects-toggle {
+    flex: 0 0 38px;
+    width: 38px;
+    height: 23px;
+  }
+
+  .effects-toggle span {
+    width: 17px;
+    height: 17px;
+  }
+
+  .effects-toggle.enabled span {
+    transform: translateX(17px);
+  }
+
+  .effect-expand-btn,
+  .effects-remove-btn {
+    flex: 0 0 34px;
+    width: 34px;
+    height: 34px;
+  }
+
+  .effect-settings-panel {
+    max-height: 125px;
+    padding: 9px;
+    overflow-y: auto;
+  }
+
+  .effects-applied-empty {
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+}
+
+/* =========================================
+   SHORT PHONE SCREENS
+========================================= */
+
+@media (max-width: 600px) and (max-height: 650px) {
+  .effects-page {
+    grid-template-rows:
+      42px
+      minmax(95px, 0.7fr)
+      auto
+      minmax(255px, 1.3fr);
+  }
+
+  .effects-applied-section,
+  .effects-applied-section:has(.effects-applied-empty) {
+    flex-basis: 145px;
+    min-height: 145px;
+    max-height: 145px;
+  }
+
+  .effects-gallery {
+    min-height: 45px;
+  }
+
+  .effects-applied-top {
+    min-height: 42px;
+  }
+}
+

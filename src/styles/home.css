@@ -1,0 +1,535 @@
+
+/* =====================================
+   EFFECT WING - HOME PAGE
+===================================== */
+
+.home-page {
+  width: 100%;
+  min-height: 100vh;
+  min-height: 100dvh;
+
+  background: #101310;
+  color: #ffffff;
+
+  padding: 35px 6% 110px;
+
+  font-family: Arial, sans-serif;
+  box-sizing: border-box;
+}
+
+/* =====================================
+   HEADER
+===================================== */
+
+.home-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+
+  margin-bottom: 30px;
+}
+
+.home-header h1 {
+  margin: 0;
+  font-size: 25px;
+  font-weight: 600;
+}
+
+.view-all-btn {
+  flex-shrink: 0;
+  background: transparent;
+  border: none;
+  color: #72d96b;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+/* =====================================
+   CREATE PROJECT BUTTON
+===================================== */
+
+.create-project-btn {
+  width: 100%;
+  min-height: 140px;
+
+  background: #171b17;
+  border: 2px dashed #526b4e;
+  border-radius: 16px;
+
+  color: #ffffff;
+
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+
+  gap: 12px;
+
+  font-size: 16px;
+  cursor: pointer;
+
+  transition:
+    background 0.25s ease,
+    border-color 0.25s ease,
+    transform 0.2s ease;
+
+  box-sizing: border-box;
+}
+
+.create-project-btn:hover {
+  background: #1d271d;
+  border-color: #79df70;
+}
+
+.create-project-btn:active {
+  transform: scale(0.99);
+}
+
+.create-icon {
+  color: #79df70;
+}
+
+/* =====================================
+   RECENT PROJECTS
+===================================== */
+
+.recent-projects {
+  margin-top: 30px;
+
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+
+  width: 100%;
+}
+
+/* =====================================
+   PROJECT CARD
+===================================== */
+
+.project-card {
+  position: relative;
+
+  display: flex;
+  align-items: center;
+  gap: 16px;
+
+  min-width: 0;
+
+  background: #191d19;
+  border: 1px solid #292f29;
+  border-radius: 13px;
+
+  padding: 12px;
+
+  box-sizing: border-box;
+
+  transition:
+    background 0.2s ease,
+    border-color 0.2s ease;
+}
+
+.project-card:hover {
+  background: #1d241d;
+  border-color: #3a493a;
+}
+
+/* =====================================
+   PROJECT THUMBNAIL
+===================================== */
+
+.project-thumbnail {
+  width: 75px;
+  height: 75px;
+
+  flex-shrink: 0;
+
+  border-radius: 9px;
+  background: #252b25;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  color: #79df70;
+
+  overflow: hidden;
+}
+
+.project-thumbnail img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* =====================================
+   PROJECT INFORMATION
+===================================== */
+
+.project-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.project-info h3 {
+  font-size: 15px;
+  margin: 0 0 9px;
+  font-weight: 600;
+
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.project-info p {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+
+  color: #929992;
+  font-size: 12px;
+
+  margin: 5px 0 0;
+
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+/* =====================================
+   PROJECT MENU
+===================================== */
+
+.project-menu-wrapper {
+  position: relative;
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+.project-menu-btn {
+  width: 36px;
+  height: 36px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  background: transparent;
+  border: none;
+
+  color: #a3aaa3;
+  border-radius: 7px;
+
+  cursor: pointer;
+}
+
+.project-menu-btn:hover {
+  background: #2a302a;
+  color: #ffffff;
+}
+
+.project-dropdown {
+  position: absolute;
+  top: calc(100% + 5px);
+  right: 0;
+
+  z-index: 200;
+
+  min-width: 150px;
+  padding: 6px;
+
+  background: #242824;
+  border: 1px solid #3a403a;
+  border-radius: 8px;
+
+  box-shadow: 0 5px 15px rgba(0, 0, 0, 0.4);
+}
+
+.project-delete-btn {
+  width: 100%;
+  min-height: 38px;
+
+  padding: 10px;
+
+  border: none;
+  border-radius: 5px;
+
+  background: transparent;
+  color: #ff7070;
+
+  text-align: left;
+  cursor: pointer;
+}
+
+.project-delete-btn:hover {
+  background: #3a2929;
+}
+
+/* =====================================
+   EMPTY PROJECTS
+===================================== */
+
+.empty-projects {
+  min-height: 180px;
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+
+  color: #777f77;
+  text-align: center;
+
+  gap: 10px;
+
+  padding: 20px;
+}
+
+.empty-projects p {
+  color: #ffffff;
+  font-size: 15px;
+  margin: 0;
+}
+
+.empty-projects span {
+  font-size: 12px;
+}
+
+/* =====================================
+   BOTTOM NAVIGATION
+===================================== */
+
+.bottom-navigation {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+
+  width: 100%;
+  height: 75px;
+
+  background: #191d19;
+  border-top: 1px solid #2b322b;
+
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+
+  box-sizing: content-box;
+
+  z-index: 100;
+}
+
+.nav-item {
+  min-width: 48px;
+  min-height: 48px;
+
+  background: transparent;
+  border: none;
+
+  color: #858d85;
+
+  cursor: pointer;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  border-radius: 10px;
+}
+
+.nav-item.active {
+  color: #79df70;
+}
+
+.nav-create-btn {
+  width: 55px;
+  height: 55px;
+
+  flex-shrink: 0;
+
+  border-radius: 50%;
+  border: none;
+
+  background: #79df70;
+  color: #101310;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  cursor: pointer;
+
+  transition: transform 0.2s ease;
+}
+
+.nav-create-btn:hover {
+  transform: scale(1.08);
+}
+
+/* =====================================
+   DESKTOP
+===================================== */
+
+@media (min-width: 768px) {
+  .home-page {
+    padding: 40px 8% 120px;
+  }
+
+  .home-header,
+  .create-project-btn,
+  .recent-projects {
+    max-width: 1050px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+
+  .home-header {
+    margin-bottom: 30px;
+  }
+
+  .create-project-btn {
+    min-height: 160px;
+  }
+
+  .recent-projects {
+    margin-top: 30px;
+  }
+
+  .bottom-navigation {
+    width: min(650px, calc(100% - 40px));
+
+    left: 50%;
+    transform: translateX(-50%);
+
+    bottom: 15px;
+
+    height: 65px;
+
+    border: 1px solid #303830;
+    border-radius: 18px;
+
+    padding-bottom: 0;
+
+    box-sizing: border-box;
+  }
+}
+
+/* =====================================
+   TABLET
+===================================== */
+
+@media (min-width: 601px) and (max-width: 767px) {
+  .home-page {
+    padding: 30px 6% 105px;
+  }
+
+  .project-thumbnail {
+    width: 70px;
+    height: 70px;
+  }
+
+  .bottom-navigation {
+    height: 68px;
+  }
+}
+
+/* =====================================
+   MOBILE
+===================================== */
+
+@media (max-width: 600px) {
+  .home-page {
+    padding: 24px 16px calc(100px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .home-header {
+    margin-bottom: 23px;
+  }
+
+  .home-header h1 {
+    font-size: 21px;
+  }
+
+  .view-all-btn {
+    font-size: 13px;
+  }
+
+  .create-project-btn {
+    min-height: 120px;
+    font-size: 15px;
+    border-radius: 14px;
+  }
+
+  .recent-projects {
+    margin-top: 25px;
+    gap: 11px;
+  }
+
+  .project-card {
+    gap: 12px;
+    padding: 10px;
+  }
+
+  .project-thumbnail {
+    width: 65px;
+    height: 65px;
+  }
+
+  .project-info h3 {
+    font-size: 14px;
+  }
+
+  .project-info p {
+    font-size: 11px;
+  }
+
+  .project-menu-btn {
+    width: 38px;
+    height: 38px;
+  }
+
+  .bottom-navigation {
+    height: 65px;
+  }
+
+  .nav-create-btn {
+    width: 50px;
+    height: 50px;
+  }
+}
+
+/* =====================================
+   SMALL PHONES
+===================================== */
+
+@media (max-width: 360px) {
+  .home-page {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+
+  .project-card {
+    gap: 9px;
+    padding: 9px;
+  }
+
+  .project-thumbnail {
+    width: 56px;
+    height: 56px;
+  }
+
+  .project-info h3 {
+    font-size: 13px;
+  }
+
+  .project-info p {
+    font-size: 10px;
+  }
+
+  .nav-create-btn {
+    width: 46px;
+    height: 46px;
+  }
+}

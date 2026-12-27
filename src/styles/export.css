@@ -1,0 +1,409 @@
+
+/* =====================================================
+   EFFECT WING — EXPORT WORKSPACE
+   Premium UI | Responsive | Isolated Styling
+===================================================== */
+
+.export-workspace {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: #0b0e0c;
+  color: #f5f7f5;
+  font-family: Arial, sans-serif;
+}
+
+/* =====================================================
+   HEADER
+===================================================== */
+
+.export-workspace .export-workspace-header {
+  flex-shrink: 0;
+  height: 62px;
+  padding: 0 24px;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  background: #111612;
+  border-bottom: 1px solid #252d27;
+}
+
+.export-workspace .export-workspace-header button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid #303a32;
+  border-radius: 9px;
+  padding: 9px 13px;
+  background: #19211b;
+  color: #dce5de;
+  cursor: pointer;
+  font-size: 13px;
+  transition: 0.2s ease;
+}
+
+.export-workspace .export-workspace-header button:hover {
+  background: #26342a;
+  border-color: #4d7658;
+}
+
+.export-workspace .export-workspace-header h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: 0.2px;
+}
+
+/* =====================================================
+   MAIN CONTENT
+===================================================== */
+
+.export-workspace .export-preview {
+  flex: 1;
+  min-height: 180px;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  overflow: hidden;
+  background:
+    radial-gradient(
+      ellipse at center,
+      #202922 0%,
+      #111713 48%,
+      #0b0e0c 100%
+    );
+}
+
+/* Canvas preview */
+
+.export-workspace .export-preview .canvas-stage {
+  max-width: 100%;
+  max-height: 100%;
+  overflow: hidden;
+  border: 1px solid #3a493e;
+  border-radius: 5px;
+  box-shadow:
+    0 15px 45px rgba(0, 0, 0, 0.45),
+    0 0 0 5px rgba(255, 255, 255, 0.025);
+}
+
+/* =====================================================
+   SETTINGS PANEL
+===================================================== */
+
+.export-workspace .export-settings {
+  flex-shrink: 0;
+  width: 100%;
+  max-height: 45%;
+  overflow-y: auto;
+  padding: 22px 28px 24px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  background: #111713;
+  border-top: 1px solid #29342c;
+  box-sizing: border-box;
+}
+
+.export-workspace .export-settings::-webkit-scrollbar {
+  width: 5px;
+}
+
+.export-workspace .export-settings::-webkit-scrollbar-thumb {
+  background: #405345;
+  border-radius: 10px;
+}
+
+/* Individual setting cards */
+
+.export-workspace .export-setting-group {
+  min-width: 0;
+  padding: 17px;
+  border: 1px solid #29352d;
+  border-radius: 12px;
+  background: #171f19;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.export-workspace .export-setting-group h3 {
+  margin: 0;
+  color: #aab8ad;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1.1px;
+  text-transform: uppercase;
+}
+
+/* =====================================================
+   FORMAT AND RESOLUTION OPTIONS
+===================================================== */
+
+.export-workspace .export-format-options {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.export-workspace .export-format-options button {
+  flex: 1;
+  min-width: 0;
+  min-height: 40px;
+  padding: 9px 10px;
+  border: 1px solid #354238;
+  border-radius: 8px;
+  background: #202a22;
+  color: #c4d0c7;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.export-workspace .export-format-options button:hover {
+  background: #29372c;
+  border-color: #65846b;
+}
+
+.export-workspace .export-format-options button.active {
+  background: #244d30;
+  border-color: #65a975;
+  color: #e4ffe9;
+  box-shadow: inset 0 0 0 1px rgba(101, 169, 117, 0.15);
+}
+
+/* =====================================================
+   JPEG QUALITY
+===================================================== */
+
+.export-workspace .export-quality-control {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.export-workspace .export-quality-control input {
+  flex: 1;
+  min-width: 0;
+  accent-color: #69b77b;
+  cursor: pointer;
+}
+
+.export-workspace .export-quality-control span {
+  min-width: 42px;
+  color: #8fca9c;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: right;
+}
+
+/* =====================================================
+   OUTPUT SIZE
+===================================================== */
+
+.export-workspace .export-setting-group p {
+  margin: 0;
+  color: #8e9b91;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+/* =====================================================
+   DOWNLOAD ACTION
+===================================================== */
+
+.export-workspace .export-action {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  padding-top: 2px;
+}
+
+.export-workspace .export-download-button {
+  min-width: 220px;
+  min-height: 48px;
+  padding: 12px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 11px;
+  border: 1px solid #72bd81;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #286b3b, #1d512d);
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 5px 18px rgba(35, 113, 57, 0.2);
+  transition: 0.2s ease;
+}
+
+.export-workspace .export-download-button:hover:not(:disabled) {
+  background: linear-gradient(135deg, #347e49, #28683a);
+  transform: translateY(-1px);
+  box-shadow: 0 8px 22px rgba(35, 113, 57, 0.3);
+}
+
+.export-workspace .export-download-button:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.export-workspace .export-download-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+
+/* Loading animation */
+
+.export-workspace .export-loading-spinner {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  border-top-color: #ffffff;
+  border-radius: 50%;
+  display: inline-block;
+  animation: exportSpin 0.7s linear infinite;
+}
+
+@keyframes exportSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* =====================================================
+   TABLET
+===================================================== */
+
+@media (max-width: 1000px) {
+  .export-workspace .export-settings {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 18px;
+    gap: 12px;
+  }
+
+  .export-workspace .export-action {
+    grid-column: 1 / -1;
+  }
+}
+
+/* =====================================================
+   MOBILE
+===================================================== */
+
+@media (max-width: 600px) {
+  .export-workspace .export-workspace-header {
+    height: 52px;
+    padding: 0 12px;
+    gap: 12px;
+  }
+
+  .export-workspace .export-workspace-header h2 {
+    font-size: 16px;
+  }
+
+  .export-workspace .export-workspace-header button {
+    padding: 8px 10px;
+    font-size: 12px;
+  }
+
+  .export-workspace .export-preview {
+    flex: 1;
+    min-height: 150px;
+    padding: 12px;
+  }
+
+  .export-workspace .export-preview .canvas-stage {
+    border-radius: 4px;
+  }
+
+  .export-workspace .export-settings {
+    max-height: 48%;
+    grid-template-columns: 1fr;
+    padding: 12px;
+    gap: 10px;
+  }
+
+  .export-workspace .export-setting-group {
+    padding: 13px;
+    gap: 11px;
+  }
+
+  .export-workspace .export-setting-group h3 {
+    font-size: 10px;
+  }
+
+  .export-workspace .export-format-options button {
+    min-height: 42px;
+  }
+
+  .export-workspace .export-action {
+    grid-column: auto;
+  }
+
+  .export-workspace .export-download-button {
+    width: 100%;
+    min-width: 0;
+    min-height: 47px;
+  }
+}
+
+/* =====================================================
+   SMALL PHONES
+===================================================== */
+
+@media (max-width: 360px) {
+  .export-workspace .export-settings {
+    padding: 9px;
+  }
+
+  .export-workspace .export-setting-group {
+    padding: 11px;
+  }
+
+  .export-workspace .export-preview {
+    padding: 8px;
+  }
+}
+
+/* =====================================================
+   SHORT LANDSCAPE SCREENS
+===================================================== */
+
+@media (max-height: 500px) and (orientation: landscape) {
+  .export-workspace .export-workspace-header {
+    height: 44px;
+  }
+
+  .export-workspace .export-settings {
+    max-height: 48%;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    padding: 10px;
+  }
+
+  .export-workspace .export-setting-group {
+    padding: 10px;
+  }
+
+  .export-workspace .export-preview {
+    min-height: 100px;
+    padding: 8px;
+  }
+
+  .export-workspace .export-download-button {
+    min-height: 40px;
+  }
+}
