@@ -2,7 +2,7 @@
 import {
   preparePixelEffects,
   processPreparedPixel
-} from "./effects/";
+} from "./effects/pixelEffects.js";
 
 import {
   clamp,
