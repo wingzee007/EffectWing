@@ -41,18 +41,17 @@ const adjustmentOptions = [
 
 function AdjustmentsPanel({
   adjustments = {},
-  activeAdjustment,
+  activeAdjustment = "exposure",
   onSelectAdjustment,
   onChange
 }) {
-  // Use the first adjustment if the selected one is invalid.
   const activeOption =
     adjustmentOptions.find(
-      (item) => item.id === activeAdjustment
+      (option) => option.id === activeAdjustment
     ) || adjustmentOptions[0];
 
   const rawValue = Number(
-    adjustments?.[activeOption.id] ?? 0
+    adjustments[activeOption.id] ?? 0
   );
 
   const value = Number.isFinite(rawValue)
@@ -66,11 +65,14 @@ function AdjustmentsPanel({
     const newValue = Number(event.target.value);
 
     if (
-      Number.isFinite(newValue) &&
-      typeof onChange === "function"
+      !Number.isFinite(newValue) ||
+      newValue === value ||
+      typeof onChange !== "function"
     ) {
-      onChange(activeOption.id, newValue);
+      return;
     }
+
+    onChange(activeOption.id, newValue);
   };
 
   return (
@@ -85,12 +87,13 @@ function AdjustmentsPanel({
 
         <input
           type="range"
+          className="adjustment-slider"
           min={activeOption.min}
           max={activeOption.max}
           step={1}
           value={value}
           onChange={handleSliderChange}
-          className="adjustment-slider"
+          aria-label={`${activeOption.label} adjustment`}
         />
 
       </div>
@@ -99,16 +102,21 @@ function AdjustmentsPanel({
 
         {adjustmentOptions.map((option) => {
           const Icon = option.icon;
+          const isActive = activeOption.id === option.id;
 
           return (
             <button
               type="button"
               key={option.id}
               className={`adjustment-option ${
-                activeOption.id === option.id ? "active" : ""
+                isActive ? "active" : ""
               }`}
+              aria-pressed={isActive}
               onClick={() => {
-                if (typeof onSelectAdjustment === "function") {
+                if (
+                  !isActive &&
+                  typeof onSelectAdjustment === "function"
+                ) {
                   onSelectAdjustment(option.id);
                 }
               }}

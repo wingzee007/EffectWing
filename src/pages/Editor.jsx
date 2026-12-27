@@ -735,21 +735,9 @@ const handleImportFiles = async (files) => {
     );
   }
 };
-
-
-// ========================================
-// OPEN IMAGE PICKER
-// ========================================
-
 const handleImportClick = () => {
   fileInputRef.current?.click();
 };
-
-
-// ========================================
-// ADD TEXT LAYER
-// ========================================
-
 const handleAddText = () => {
   const newLayer = {
     id:
@@ -811,12 +799,6 @@ const handleAddText = () => {
   setSelectedLayer(newLayer.id);
   setIsImagePanelOpen(true);
 };
-
-
-// ========================================
-// FILE INPUT CHANGE
-// ========================================
-
 const handleFileInputChange = (event) => {
   const files = Array.from(
     event.target.files || []
@@ -830,21 +812,9 @@ const handleFileInputChange = (event) => {
     handleImportFiles(files);
   }
 };
-
-
-// ========================================
-// SELECT LAYER
-// ========================================
-
 const handleSelectLayer = (id) => {
   setSelectedLayer(id);
 };
-
-
-// ========================================
-// REORDER LAYERS
-// ========================================
-
 const handleReorderLayers = (draggedId, targetId) => {
   if (draggedId === targetId) return;
 
@@ -886,12 +856,6 @@ const handleReorderLayers = (draggedId, targetId) => {
     return updatedLayers;
   });
 };
-
-
-// ========================================
-// TOGGLE LAYER VISIBILITY
-// ========================================
-
 const handleToggleVisibility = (id) => {
   setLayers((previous) =>
     previous.map((layer) =>
@@ -904,11 +868,6 @@ const handleToggleVisibility = (id) => {
     )
   );
 };
-
-
-
-
-// Delete a layer
 const handleDeleteLayer = (id) => {
   if (!id) return;
 
@@ -937,7 +896,6 @@ const handleDeleteLayer = (id) => {
     );
   }
 };
-// Duplicate a layer
 const handleDuplicateLayer = (id) => {
   const sourceLayer = layers.find(
     (layer) => layer.id === id
@@ -997,7 +955,6 @@ const handleDuplicateLayer = (id) => {
 
   setSelectedLayer(duplicatedLayer.id);
 };
-// Update selected layer properties
 const handleUpdateLayer = (updates) => {
   if (
     !selectedLayer ||
@@ -1016,12 +973,6 @@ const handleUpdateLayer = (updates) => {
     )
   );
 };
-// Update an adjustment on the selected layer
-
-// ========================================
-// UPDATE ADJUSTMENT
-// ========================================
-
 const handleUpdateAdjustment = (key, value) => {
   if (
     !selectedLayer ||
@@ -1056,12 +1007,6 @@ const handleUpdateAdjustment = (key, value) => {
     return changed ? updated : previous;
   });
 };
-
-
-// ========================================
-// ADD EFFECT
-// ========================================
-
 const handleAddEffect = (effect) => {
   if (!selectedLayer || !effect || !effect.id) return;
 
@@ -1103,12 +1048,6 @@ const handleAddEffect = (effect) => {
     return changed ? updated : previous;
   });
 };
-
-
-// ========================================
-// REMOVE EFFECT
-// ========================================
-
 const handleRemoveEffect = (effectId) => {
   if (!selectedLayer || !effectId) return;
 
@@ -1147,12 +1086,6 @@ const handleRemoveEffect = (effectId) => {
     return changed ? updated : previous;
   });
 };
-
-
-// ========================================
-// TOGGLE EFFECT
-// ========================================
-
 const handleToggleEffect = (effectId) => {
   if (!selectedLayer || !effectId) return;
 
@@ -1196,12 +1129,6 @@ const handleToggleEffect = (effectId) => {
     return changed ? updated : previous;
   });
 };
-
-
-// ========================================
-// UPDATE EFFECT SETTING
-// ========================================
-
 const handleUpdateEffect = (
   effectId,
   settingKey,
