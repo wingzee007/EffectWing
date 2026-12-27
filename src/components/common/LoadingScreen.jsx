@@ -4,11 +4,10 @@ import "./LoadingScreen.css";
 function LoadingScreen() {
   return (
     <div className="loading-screen">
-
       <div className="loading-content">
 
         <img
-          src="/brand/effect-wing-logo.png"
+          src={`${import.meta.env.BASE_URL}brand/logo.png`}
           alt="Effect Wing"
           className="loading-logo"
         />
@@ -20,7 +19,6 @@ function LoadingScreen() {
         </div>
 
       </div>
-
     </div>
   );
 }
