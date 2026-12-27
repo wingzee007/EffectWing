@@ -4,33 +4,66 @@ import {
   getHSL,
   getRGB,
   hexToRGB,
-  mixColors,
-  getGradientColor
+  mixColors
 } from "./helpers";
 
-// Process one pixel according to one effect
+// ========================================
+// COLOR CACHE
+// ========================================
+
+// Cache parsed colors by settings object.
+// Prepared effects reuse the same settings object for every pixel.
+const colorCache = new WeakMap();
+
+const getCachedColor = (settings, key, fallback) => {
+  let cache = colorCache.get(settings);
+
+  if (!cache) {
+    cache = new Map();
+    colorCache.set(settings, cache);
+  }
+
+  if (cache.has(key)) {
+    return cache.get(key);
+  }
+
+  const color = hexToRGB(settings[key] || fallback);
+
+  cache.set(key, color);
+
+  return color;
+};
+
+const getCachedGradientColor = (settings, key, fallback) => {
+  return getCachedColor(settings, key, fallback);
+};
+
+// ========================================
+// PIXEL PROCESSOR
+// ========================================
+
 const processPixelUnsafe = (r, g, b, effect) => {
   const settings =
-  effect.settings &&
-  typeof effect.settings === "object" &&
-  !Array.isArray(effect.settings)
-    ? effect.settings
-    : {};
+    effect.settings &&
+    typeof effect.settings === "object" &&
+    !Array.isArray(effect.settings)
+      ? effect.settings
+      : {};
 
   switch (effect.type) {
 
     case "brightness-contrast": {
-const brightness = clamp(
-  Number(settings.brightness) || 0,
-  -100,
-  100
-);
+      const brightness = clamp(
+        Number(settings.brightness) || 0,
+        -100,
+        100
+      );
 
-const contrast = clamp(
-  Number(settings.contrast) || 0,
-  -100,
-  100
-);
+      const contrast = clamp(
+        Number(settings.contrast) || 0,
+        -100,
+        100
+      );
 
       const offset = brightness * 2.55;
       const c = contrast * 2.55;
@@ -44,6 +77,7 @@ const contrast = clamp(
         factor * (b - 128) + 128 + offset
       ];
     }
+
     case "exposure-gamma": {
       const exposure = Number(settings.exposure || 0);
       const gamma = Math.max(0.1, Number(settings.gamma || 1));
@@ -64,6 +98,7 @@ const contrast = clamp(
         gammaCorrect(b)
       ];
     }
+
     case "color-tune": {
       const [h, s, l] = getHSL(r, g, b);
 
@@ -87,6 +122,7 @@ const contrast = clamp(
 
       return getRGB(newHue, newSaturation, newLightness);
     }
+
     case "hue-shift": {
       const hueShift = Number(settings.hue ?? 0);
 
@@ -98,6 +134,7 @@ const contrast = clamp(
 
       return getRGB(newHue, s, l);
     }
+
     case "saturation-vibrance": {
       const [h, s, l] = getHSL(r, g, b);
 
@@ -113,6 +150,7 @@ const contrast = clamp(
 
       return getRGB(h, newSaturation, l);
     }
+
     case "invert": {
       const amount = clamp(
         Number(settings.amount ?? 100),
@@ -126,6 +164,7 @@ const contrast = clamp(
         b + (255 - 2 * b) * amount
       ];
     }
+
     case "grayscale": {
       const amount = clamp(
         Number(settings.amount ?? 100),
@@ -144,6 +183,7 @@ const contrast = clamp(
         b + (gray - b) * amount
       ];
     }
+
     case "monochrome": {
       const amount = clamp(
         Number(settings.amount ?? 100),
@@ -151,8 +191,10 @@ const contrast = clamp(
         100
       ) / 100;
 
-      const [toneR, toneG, toneB] = hexToRGB(
-        settings.color || "#000000"
+      const [toneR, toneG, toneB] = getCachedColor(
+        settings,
+        "color",
+        "#000000"
       );
 
       const luminance =
@@ -168,26 +210,30 @@ const contrast = clamp(
         b + (targetB - b) * amount
       ];
     }
+
     case "duotone": {
-  const shadowColor = hexToRGB(
-    settings.shadowColor || "#182c8c"
-  );
+      const shadowColor = getCachedColor(
+        settings,
+        "shadowColor",
+        "#182c8c"
+      );
 
-  const highlightColor = hexToRGB(
-    settings.highlightColor || "#ffcf40"
-  );
+      const highlightColor = getCachedColor(
+        settings,
+        "highlightColor",
+        "#ffcf40"
+      );
 
-  const luminance =
-    (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+      const luminance =
+        (0.299 * r + 0.587 * g + 0.114 * b) / 255;
 
-  const mapped = mixColors(
-    shadowColor,
-    highlightColor,
-    luminance
-  );
-
-  return mapped;
+      return mixColors(
+        shadowColor,
+        highlightColor,
+        luminance
+      );
     }
+
     case "color-balance": {
       const cyanRed = Number(settings.cyanRed ?? 0);
       const magentaGreen = Number(settings.magentaGreen ?? 0);
@@ -199,6 +245,7 @@ const contrast = clamp(
         b + yellowBlue * 1.2
       ];
     }
+
     case "color-temperature": {
       const temperature = Number(settings.temperature ?? 0);
       const tint = Number(settings.tint ?? 0);
@@ -209,6 +256,7 @@ const contrast = clamp(
         b - temperature * 1.2 + tint * 0.6
       ];
     }
+
     case "colorize": {
       const amount = clamp(
         Number(settings.amount ?? 50),
@@ -216,8 +264,10 @@ const contrast = clamp(
         100
       ) / 100;
 
-      const [colorR, colorG, colorB] = hexToRGB(
-        settings.color || "#39b86b"
+      const [colorR, colorG, colorB] = getCachedColor(
+        settings,
+        "color",
+        "#39b86b"
       );
 
       const gray =
@@ -231,6 +281,7 @@ const contrast = clamp(
         b + (colorB * gray / 255 - b) * amount
       ];
     }
+
     case "highlights-shadows": {
       const highlights = Number(settings.highlights ?? 0);
       const shadows = Number(settings.shadows ?? 0);
@@ -251,17 +302,19 @@ const contrast = clamp(
         b + adjustment
       ];
     }
-    case "posterize": {
-const rawLevels = Number(settings.levels ?? 4);
 
-const levels = clamp(
-  Number.isFinite(rawLevels) ? Math.round(rawLevels) : 4,
-  2,
-  256
-);
+    case "posterize": {
+      const rawLevels = Number(settings.levels ?? 4);
+
+      const levels = clamp(
+        Number.isFinite(rawLevels) ? Math.round(rawLevels) : 4,
+        2,
+        256
+      );
 
       const posterizeChannel = (channel) => {
         const normalized = channel / 255;
+
         const quantized = Math.round(
           normalized * (levels - 1)
         );
@@ -275,13 +328,34 @@ const levels = clamp(
         posterizeChannel(b)
       ];
     }
-    case "gradient-map": {
-      const color1 = getGradientColor(settings, "color1", "#000000");
-      const color2 = getGradientColor(settings, "color2", "#ffffff");
-      const opacity = clamp(Number(settings.opacity ?? 100), 0, 100) / 100;
 
-      const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-      const mapped = mixColors(color1, color2, luminance);
+    case "gradient-map": {
+      const color1 = getCachedGradientColor(
+        settings,
+        "color1",
+        "#000000"
+      );
+
+      const color2 = getCachedGradientColor(
+        settings,
+        "color2",
+        "#ffffff"
+      );
+
+      const opacity = clamp(
+        Number(settings.opacity ?? 100),
+        0,
+        100
+      ) / 100;
+
+      const luminance =
+        (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+
+      const mapped = mixColors(
+        color1,
+        color2,
+        luminance
+      );
 
       return [
         r + (mapped[0] - r) * opacity,
@@ -289,35 +363,72 @@ const levels = clamp(
         b + (mapped[2] - b) * opacity
       ];
     }
+
     case "palette-map": {
-      const color1 = getGradientColor(settings, "color1", "#000000");
-      const color2 = getGradientColor(settings, "color2", "#39b86b");
-      const color3 = getGradientColor(settings, "color3", "#ffffff");
+      const color1 = getCachedGradientColor(
+        settings,
+        "color1",
+        "#000000"
+      );
 
-      const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+      const color2 = getCachedGradientColor(
+        settings,
+        "color2",
+        "#39b86b"
+      );
+
+      const color3 = getCachedGradientColor(
+        settings,
+        "color3",
+        "#ffffff"
+      );
+
+      const luminance =
+        (0.299 * r + 0.587 * g + 0.114 * b) / 255;
 
       return luminance < 0.5
         ? mixColors(color1, color2, luminance * 2)
         : mixColors(color2, color3, (luminance - 0.5) * 2);
     }
+
     case "spectral-map": {
-      const color1 = getGradientColor(settings, "color1", "#182c8c");
-      const color2 = getGradientColor(settings, "color2", "#39b86b");
-      const color3 = getGradientColor(settings, "color3", "#ffcf40");
+      const color1 = getCachedGradientColor(
+        settings,
+        "color1",
+        "#182c8c"
+      );
 
-      const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+      const color2 = getCachedGradientColor(
+        settings,
+        "color2",
+        "#39b86b"
+      );
+
+      const color3 = getCachedGradientColor(
+        settings,
+        "color3",
+        "#ffcf40"
+      );
+
+      const luminance =
+        (0.299 * r + 0.587 * g + 0.114 * b) / 255;
 
       return luminance < 0.5
         ? mixColors(color1, color2, luminance * 2)
         : mixColors(color2, color3, (luminance - 0.5) * 2);
     }
+
     case "hot-color": {
       const intensity = clamp(
-        Number(settings.intensity ?? 50), 0, 100
+        Number(settings.intensity ?? 50),
+        0,
+        100
       ) / 100;
 
       const temperature = clamp(
-        Number(settings.temperature ?? 50), 0, 100
+        Number(settings.temperature ?? 50),
+        0,
+        100
       );
 
       const warmth = (temperature - 50) / 50;
@@ -333,17 +444,24 @@ const levels = clamp(
         b + (target[2] - b) * amount
       ];
     }
+
     case "replace-color": {
-      const source = hexToRGB(
-        settings.sourceColor || "#ff0000"
+      const source = getCachedColor(
+        settings,
+        "sourceColor",
+        "#ff0000"
       );
 
-      const target = hexToRGB(
-        settings.targetColor || "#39b86b"
+      const target = getCachedColor(
+        settings,
+        "targetColor",
+        "#39b86b"
       );
 
       const tolerance = clamp(
-        Number(settings.tolerance ?? 20), 0, 100
+        Number(settings.tolerance ?? 20),
+        0,
+        100
       );
 
       const distance = Math.sqrt(
@@ -366,13 +484,18 @@ const levels = clamp(
 
       return [r, g, b];
     }
+
     case "solid-color": {
-      const color = hexToRGB(
-        settings.color || "#39b86b"
+      const color = getCachedColor(
+        settings,
+        "color",
+        "#39b86b"
       );
 
       const opacity = clamp(
-        Number(settings.opacity ?? 50), 0, 100
+        Number(settings.opacity ?? 50),
+        0,
+        100
       ) / 100;
 
       return [
@@ -381,17 +504,24 @@ const levels = clamp(
         b + (color[2] - b) * opacity
       ];
     }
+
     case "spot-color": {
-      const target = hexToRGB(
-        settings.color || "#39b86b"
+      const target = getCachedColor(
+        settings,
+        "color",
+        "#39b86b"
       );
 
       const saturation = clamp(
-        Number(settings.saturation ?? 100), 0, 100
+        Number(settings.saturation ?? 100),
+        0,
+        100
       ) / 100;
 
       const tolerance = clamp(
-        Number(settings.tolerance ?? 30), 0, 100
+        Number(settings.tolerance ?? 30),
+        0,
+        100
       );
 
       const distance = Math.sqrt(
@@ -404,6 +534,7 @@ const levels = clamp(
 
       if (distance <= threshold) {
         const amount = 1 - distance / Math.max(threshold, 1);
+
         const [h, s, l] = getHSL(r, g, b);
 
         const newSaturation = clamp(
@@ -417,6 +548,7 @@ const levels = clamp(
 
       return [r, g, b];
     }
+
     case "threshold": {
       const level = clamp(
         Number(settings.level ?? 128),
@@ -433,52 +565,57 @@ const levels = clamp(
 
       return [value, value, value];
     }
+
     case "vintage": {
-  const intensity = clamp(
-    Number(settings.intensity ?? 60), 0, 100
-  ) / 100;
+      const intensity = clamp(
+        Number(settings.intensity ?? 60),
+        0,
+        100
+      ) / 100;
 
-  const fade = clamp(
-    Number(settings.fade ?? 20), 0, 100
-  ) / 100;
+      const fade = clamp(
+        Number(settings.fade ?? 20),
+        0,
+        100
+      ) / 100;
 
-  const warmth = clamp(
-    Number(settings.warmth ?? 30), -100, 100
-  );
+      const warmth = clamp(
+        Number(settings.warmth ?? 30),
+        -100,
+        100
+      );
 
-  // Apply warm vintage color tone
-  const warmR = r + warmth * 0.45;
-  const warmG = g + warmth * 0.12;
-  const warmB = b - warmth * 0.35;
+      const warmR = r + warmth * 0.45;
+      const warmG = g + warmth * 0.12;
+      const warmB = b - warmth * 0.35;
 
-  // Reduce contrast for a faded appearance
-  const fadeR = warmR + (128 - warmR) * fade;
-  const fadeG = warmG + (128 - warmG) * fade;
-  const fadeB = warmB + (128 - warmB) * fade;
+      const fadeR = warmR + (128 - warmR) * fade;
+      const fadeG = warmG + (128 - warmG) * fade;
+      const fadeB = warmB + (128 - warmB) * fade;
 
-  // Blend the vintage result with the original
-  return [
-    r + (fadeR - r) * intensity,
-    g + (fadeG - g) * intensity,
-    b + (fadeB - b) * intensity
-  ];
-}
+      return [
+        r + (fadeR - r) * intensity,
+        g + (fadeG - g) * intensity,
+        b + (fadeB - b) * intensity
+      ];
+    }
 
     default:
       return [r, g, b];
   }
 };
 
-// Safely process one pixel and prevent invalid output
+// ========================================
+// SAFE PUBLIC PIXEL PROCESSOR
+// ========================================
+
 export const processPixel = (r, g, b, effect) => {
-  // Keep a safe copy of the original pixel values
   const original = [
     clamp(Number.isFinite(r) ? r : 0),
     clamp(Number.isFinite(g) ? g : 0),
     clamp(Number.isFinite(b) ? b : 0)
   ];
 
-  // Validate the effect object
   if (
     !effect ||
     typeof effect !== "object" ||
@@ -488,7 +625,6 @@ export const processPixel = (r, g, b, effect) => {
     return original;
   }
 
-  // Ensure effect settings are a valid object
   const safeEffect = {
     ...effect,
     settings:
@@ -500,7 +636,6 @@ export const processPixel = (r, g, b, effect) => {
   };
 
   try {
-    // Process using sanitized pixel values
     const result = processPixelUnsafe(
       original[0],
       original[1],
@@ -508,22 +643,74 @@ export const processPixel = (r, g, b, effect) => {
       safeEffect
     );
 
-    // Validate the processed result
     if (
       !Array.isArray(result) ||
       result.length < 3 ||
-      !result.slice(0, 3).every(Number.isFinite)
+      !Number.isFinite(result[0]) ||
+      !Number.isFinite(result[1]) ||
+      !Number.isFinite(result[2])
     ) {
       return original;
     }
 
-    // Keep RGB values within the valid 0–255 range
     return [
       clamp(result[0]),
       clamp(result[1]),
       clamp(result[2])
     ];
-} catch {
-  return original;
-}
+  } catch {
+    return original;
+  }
+};
+
+// ========================================
+// PREPARE EFFECTS ONCE PER RENDER
+// ========================================
+
+export const preparePixelEffects = (effects) => {
+  if (!Array.isArray(effects)) {
+    return [];
+  }
+
+  return effects
+    .filter(
+      (effect) =>
+        effect &&
+        typeof effect === "object" &&
+        !Array.isArray(effect) &&
+        typeof effect.type === "string"
+    )
+    .map((effect) => ({
+      ...effect,
+      settings:
+        effect.settings &&
+        typeof effect.settings === "object" &&
+        !Array.isArray(effect.settings)
+          ? { ...effect.settings }
+          : {}
+    }));
+};
+
+// ========================================
+// FAST PREPARED PIXEL PROCESSOR
+// ========================================
+
+export const processPreparedPixel = (r, g, b, effect) => {
+  try {
+    const result = processPixelUnsafe(r, g, b, effect);
+
+    if (
+      !Array.isArray(result) ||
+      result.length < 3 ||
+      !Number.isFinite(result[0]) ||
+      !Number.isFinite(result[1]) ||
+      !Number.isFinite(result[2])
+    ) {
+      return [r, g, b];
+    }
+
+    return result;
+  } catch {
+    return [r, g, b];
+  }
 };

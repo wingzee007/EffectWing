@@ -548,7 +548,6 @@ useEffect(() => {
     const width = stage.offsetWidth;
     const height = stage.offsetHeight;
 
-    // Avoid unnecessary React renders
     if (
       width === previousWidth &&
       height === previousHeight
@@ -578,12 +577,7 @@ useEffect(() => {
       window.removeEventListener("resize", updateSize);
     }
   };
-}, [
-  isCropOpen,
-  isEffectsOpen,
-  isAdjustmentsOpen,
-  isExportOpen
-]);
+}, []);
 
 
 
@@ -1023,26 +1017,51 @@ const handleUpdateLayer = (updates) => {
   );
 };
 // Update an adjustment on the selected layer
+
+// ========================================
+// UPDATE ADJUSTMENT
+// ========================================
+
 const handleUpdateAdjustment = (key, value) => {
-  if (!selectedLayer || typeof key !== "string" || !key.trim()) {
+  if (
+    !selectedLayer ||
+    typeof key !== "string" ||
+    !key.trim()
+  ) {
     return;
   }
 
-  setLayers((previous) =>
-    previous.map((layer) =>
-      layer.id === selectedLayer
-        ? {
-            ...layer,
-            adjustments: {
-              ...(layer.adjustments || {}),
-              [key]: value
-            }
-          }
-        : layer
-    )
-  );
+  setLayers((previous) => {
+    let changed = false;
+
+    const updated = previous.map((layer) => {
+      if (layer.id !== selectedLayer) return layer;
+
+      const currentAdjustments = layer.adjustments || {};
+
+      // Avoid unnecessary updates when the value hasn't changed
+      if (currentAdjustments[key] === value) return layer;
+
+      changed = true;
+
+      return {
+        ...layer,
+        adjustments: {
+          ...currentAdjustments,
+          [key]: value
+        }
+      };
+    });
+
+    return changed ? updated : previous;
+  });
 };
-// Add an effect to the selected image layer
+
+
+// ========================================
+// ADD EFFECT
+// ========================================
+
 const handleAddEffect = (effect) => {
   if (!selectedLayer || !effect || !effect.id) return;
 
@@ -1057,96 +1076,132 @@ const handleAddEffect = (effect) => {
   };
 
   setLayers((previous) => {
-    const selectedImage = previous.find(
-      (layer) =>
-        layer.id === selectedLayer &&
-        layer.type !== "text" &&
-        layer.src
-    );
+    let changed = false;
 
-    if (!selectedImage) return previous;
+    const updated = previous.map((layer) => {
+      if (
+        layer.id !== selectedLayer ||
+        layer.type === "text" ||
+        !layer.src
+      ) {
+        return layer;
+      }
 
-    return previous.map((layer) =>
-      layer.id === selectedLayer
-        ? {
-            ...layer,
-            effects: [
-              ...(Array.isArray(layer.effects)
-                ? layer.effects
-                : []),
-              newEffect
-            ]
-          }
-        : layer
-    );
+      changed = true;
+
+      return {
+        ...layer,
+        effects: [
+          ...(Array.isArray(layer.effects)
+            ? layer.effects
+            : []),
+          newEffect
+        ]
+      };
+    });
+
+    return changed ? updated : previous;
   });
 };
-// Remove an effect from the selected image layer
+
+
+// ========================================
+// REMOVE EFFECT
+// ========================================
+
 const handleRemoveEffect = (effectId) => {
   if (!selectedLayer || !effectId) return;
 
   setLayers((previous) => {
-    const selectedImage = previous.find(
-      (layer) =>
-        layer.id === selectedLayer &&
-        layer.type !== "text" &&
-        layer.src
-    );
+    let changed = false;
 
-    if (!selectedImage) return previous;
+    const updated = previous.map((layer) => {
+      if (
+        layer.id !== selectedLayer ||
+        layer.type === "text" ||
+        !layer.src
+      ) {
+        return layer;
+      }
 
-    return previous.map((layer) =>
-      layer.id === selectedLayer
-        ? {
-            ...layer,
-            effects: (
-              Array.isArray(layer.effects)
-                ? layer.effects
-                : []
-            ).filter(
-              (effect) => effect && effect.id !== effectId
-            )
-          }
-        : layer
-    );
+      const effects = Array.isArray(layer.effects)
+        ? layer.effects
+        : [];
+
+      const filteredEffects = effects.filter(
+        (effect) => effect && effect.id !== effectId
+      );
+
+      if (filteredEffects.length === effects.length) {
+        return layer;
+      }
+
+      changed = true;
+
+      return {
+        ...layer,
+        effects: filteredEffects
+      };
+    });
+
+    return changed ? updated : previous;
   });
 };
-// Enable or disable an effect
+
+
+// ========================================
+// TOGGLE EFFECT
+// ========================================
+
 const handleToggleEffect = (effectId) => {
   if (!selectedLayer || !effectId) return;
 
   setLayers((previous) => {
-    const selectedImage = previous.find(
-      (layer) =>
-        layer.id === selectedLayer &&
-        layer.type !== "text" &&
-        layer.src
-    );
+    let changed = false;
 
-    if (!selectedImage) return previous;
+    const updated = previous.map((layer) => {
+      if (
+        layer.id !== selectedLayer ||
+        layer.type === "text" ||
+        !layer.src
+      ) {
+        return layer;
+      }
 
-    return previous.map((layer) =>
-      layer.id === selectedLayer
-        ? {
-            ...layer,
-            effects: (
-              Array.isArray(layer.effects)
-                ? layer.effects
-                : []
-            ).map((effect) =>
-              effect?.id === effectId
-                ? {
-                    ...effect,
-                    enabled: !effect.enabled
-                  }
-                : effect
-            )
-          }
-        : layer
-    );
+      const effects = Array.isArray(layer.effects)
+        ? layer.effects
+        : [];
+
+      const effectExists = effects.some(
+        (effect) => effect?.id === effectId
+      );
+
+      if (!effectExists) return layer;
+
+      changed = true;
+
+      return {
+        ...layer,
+        effects: effects.map((effect) =>
+          effect?.id === effectId
+            ? {
+                ...effect,
+                enabled: !effect.enabled
+              }
+            : effect
+        )
+      };
+    });
+
+    return changed ? updated : previous;
   });
 };
-// Update an effect setting
+
+
+// ========================================
+// UPDATE EFFECT SETTING
+// ========================================
+
 const handleUpdateEffect = (
   effectId,
   settingKey,
@@ -1162,43 +1217,60 @@ const handleUpdateEffect = (
   }
 
   setLayers((previous) => {
-    const selectedImage = previous.find(
-      (layer) =>
-        layer.id === selectedLayer &&
-        layer.type !== "text" &&
-        layer.src
-    );
+    let changed = false;
 
-    if (!selectedImage) return previous;
+    const updated = previous.map((layer) => {
+      if (
+        layer.id !== selectedLayer ||
+        layer.type === "text" ||
+        !layer.src
+      ) {
+        return layer;
+      }
 
-    return previous.map((layer) =>
-      layer.id === selectedLayer
-        ? {
-            ...layer,
-            effects: (
-              Array.isArray(layer.effects)
-                ? layer.effects
-                : []
-            ).map((effect) =>
-              effect?.id === effectId
-                ? {
-                    ...effect,
-                    settings: {
-                      ...(effect.settings &&
-                      typeof effect.settings === "object" &&
-                      !Array.isArray(effect.settings)
-                        ? effect.settings
-                        : {}),
-                      [settingKey]: value
-                    }
-                  }
-                : effect
-            )
-          }
-        : layer
-    );
+      const effects = Array.isArray(layer.effects)
+        ? layer.effects
+        : [];
+
+      const targetEffect = effects.find(
+        (effect) => effect?.id === effectId
+      );
+
+      if (!targetEffect) return layer;
+
+      const currentSettings =
+        targetEffect.settings &&
+        typeof targetEffect.settings === "object" &&
+        !Array.isArray(targetEffect.settings)
+          ? targetEffect.settings
+          : {};
+
+      if (currentSettings[settingKey] === value) {
+        return layer;
+      }
+
+      changed = true;
+
+      return {
+        ...layer,
+        effects: effects.map((effect) =>
+          effect?.id === effectId
+            ? {
+                ...effect,
+                settings: {
+                  ...currentSettings,
+                  [settingKey]: value
+                }
+              }
+            : effect
+        )
+      };
+    });
+
+    return changed ? updated : previous;
   });
 };
+
 
 
 
@@ -1701,10 +1773,7 @@ const handleUpdateEffect = (
   project?.background,
   canvasWidth,
   canvasHeight,
-  isCropOpen,
-  isEffectsOpen,
-  isAdjustmentsOpen,
-  isExportOpen
+  isAdjustmentsOpen
 ]);
 
 

@@ -1,7 +1,11 @@
 
 import {
+  preparePixelEffects,
+  processPreparedPixel
+} from "./effects/pixelEffects.js";
+
+import {
   clamp,
-  processPixel,
   applyGlowEffect,
   applySoftGlow,
   applyLongShadow,
@@ -117,6 +121,7 @@ const PIXEL_EFFECT_TYPES = new Set([
 const isPixelEffect = (effect) => {
   return Boolean(
     effect &&
+    typeof effect === "object" &&
     PIXEL_EFFECT_TYPES.has(effect.type)
   );
 };
@@ -133,6 +138,15 @@ const applyPixelEffects = (canvas, effects) => {
   }
 
   try {
+    const preparedEffects = preparePixelEffects(effects);
+
+    if (
+      !Array.isArray(preparedEffects) ||
+      preparedEffects.length === 0
+    ) {
+      return canvas;
+    }
+
     const context = canvas.getContext("2d", {
       willReadFrequently: true
     });
@@ -151,17 +165,18 @@ const applyPixelEffects = (canvas, effects) => {
 
     const pixels = imageData.data;
 
+    // Process RGB channels while preserving alpha.
     for (let i = 0; i < pixels.length; i += 4) {
       let r = pixels[i];
       let g = pixels[i + 1];
       let b = pixels[i + 2];
 
-      for (let j = 0; j < effects.length; j++) {
-        const result = processPixel(
+      for (let j = 0; j < preparedEffects.length; j++) {
+        const result = processPreparedPixel(
           r,
           g,
           b,
-          effects[j]
+          preparedEffects[j]
         );
 
         if (
@@ -184,7 +199,6 @@ const applyPixelEffects = (canvas, effects) => {
       pixels[i + 2] = b;
     }
 
-    // Preserve the original alpha channel.
     context.putImageData(imageData, 0, 0);
 
     return canvas;
@@ -212,42 +226,49 @@ const createAdjustmentEffects = (adjustments) => {
   const contrast = getAdjustmentValue(adjustments.contrast);
   const saturation = getAdjustmentValue(adjustments.saturation);
 
-  const effects = [
-    {
+  const effects = [];
+
+  if (exposure !== 0) {
+    effects.push({
       type: "exposure-gamma",
       settings: {
         exposure,
         gamma: 1
       }
-    },
-    {
+    });
+  }
+
+  if (brightness !== 0) {
+    effects.push({
       type: "brightness-contrast",
       settings: {
         brightness,
         contrast: 0
       }
-    },
-    {
+    });
+  }
+
+  if (contrast !== 0) {
+    effects.push({
       type: "brightness-contrast",
       settings: {
         brightness: 0,
         contrast
       }
-    },
-    {
+    });
+  }
+
+  if (saturation !== 0) {
+    effects.push({
       type: "saturation-vibrance",
       settings: {
         saturation,
         vibrance: 0
       }
-    }
-  ];
+    });
+  }
 
-  return effects.filter((effect) =>
-    Object.values(effect.settings).some(
-      (value) => value !== 0 && value !== 1
-    )
-  );
+  return effects;
 };
 
 // ========================================
@@ -381,7 +402,10 @@ export const renderLayerWithEffects = (
       return null;
     }
 
-    const { width: originalWidth, height: originalHeight } = dimensions;
+    const {
+      width: originalWidth,
+      height: originalHeight
+    } = dimensions;
 
     // ====================================
     // PREVIEW RESOLUTION
@@ -389,7 +413,9 @@ export const renderLayerWithEffects = (
 
     const preview = options?.preview === true;
 
-    const requestedMaxDimension = Number(options?.maxDimension);
+    const requestedMaxDimension = Number(
+      options?.maxDimension
+    );
 
     const maxDimension =
       Number.isFinite(requestedMaxDimension) &&
@@ -402,7 +428,10 @@ export const renderLayerWithEffects = (
     if (preview) {
       scale = Math.min(
         1,
-        maxDimension / Math.max(originalWidth, originalHeight)
+        maxDimension / Math.max(
+          originalWidth,
+          originalHeight
+        )
       );
     }
 
@@ -437,7 +466,6 @@ export const renderLayerWithEffects = (
       return null;
     }
 
-    // Draw source at preview or original resolution.
     context.drawImage(
       image,
       0,
