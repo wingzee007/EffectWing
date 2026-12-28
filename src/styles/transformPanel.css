@@ -34,11 +34,11 @@
 
 .transform-mode-tabs button {
   display: flex;
-  flex-direction: row;
   align-items: center;
   justify-content: center;
   gap: 7px;
   min-width: 0;
+  min-height: 42px;
   padding: 5px;
   background: transparent;
   color: #9ba5b8;
@@ -81,7 +81,7 @@
 }
 
 .transform-mode-content::-webkit-scrollbar {
-  width: 5px;
+  width: 4px;
 }
 
 .transform-mode-content::-webkit-scrollbar-thumb {
@@ -108,7 +108,7 @@
   justify-content: center;
   gap: 9px;
   min-width: 0;
-  min-height: 145px;
+  min-height: 130px;
   height: 100%;
   padding: 12px;
   box-sizing: border-box;
@@ -119,6 +119,7 @@
   cursor: grab;
   touch-action: none;
   user-select: none;
+  -webkit-user-select: none;
 }
 
 .move-pad:active,
@@ -180,6 +181,48 @@
 .transform-side-values input:focus,
 .rotation-side-values input:focus {
   border-color: #78dca0;
+}
+
+/* =====================================
+   MOVE INPUT IMPROVEMENTS
+===================================== */
+
+.move-pad {
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  cursor: grab;
+  transition: background 0.15s ease;
+}
+
+.move-pad:active {
+  cursor: grabbing;
+}
+
+.move-side-values {
+  justify-content: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.move-side-values label {
+  gap: 6px;
+}
+
+.move-side-values input {
+  width: 100%;
+  min-width: 0;
+  height: 39px;
+  padding: 0 8px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  box-sizing: border-box;
+}
+
+.move-side-values input:focus {
+  background: #30394e;
+  border-color: #78dca0;
+  box-shadow: 0 0 0 2px #78dca01c;
 }
 
 /* =====================================
@@ -280,30 +323,47 @@
   border-color: #78dca0;
 }
 
+
 /* =====================================
    SCALE MODE
 ===================================== */
 
 .scale-content {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 92px;
+  grid-template-columns: minmax(0, 1fr) minmax(110px, 30%);
   grid-template-rows: minmax(0, 1fr) auto;
   align-items: stretch;
-  gap: 9px 10px;
+  gap: 8px 10px;
+  min-width: 0;
+  min-height: 0;
+  box-sizing: border-box;
 }
 
 .scale-swipe {
   grid-column: 1;
-  grid-row: 1;
+  grid-row: 1 / 3;
+  align-self: stretch;
+  min-width: 0;
+  min-height: 125px;
+  height: 100%;
 }
 
 .scale-swipe span {
   font-size: 11px;
 }
 
+/* Right-side dimensions */
+
 .scale-content > .transform-side-values {
   grid-column: 2;
   grid-row: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: stretch;
+  gap: 8px;
+  min-width: 0;
+  padding: 0;
 }
 
 .scale-heading {
@@ -325,8 +385,9 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  width: 30px;
+  width: 29px;
   height: 29px;
+  padding: 0;
   background: #292f42;
   color: #aeb8ca;
   border: 1px solid #3a4258;
@@ -339,31 +400,60 @@
   border-color: #78dca0;
 }
 
+/* Width and height */
+
+.scale-content > .transform-side-values > label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  min-width: 0;
+}
+
+.scale-content > .transform-side-values > label input {
+  width: 100%;
+  min-width: 0;
+  height: 34px;
+  padding: 0 7px;
+  box-sizing: border-box;
+  background: #292f42;
+  color: #fff;
+  border: 1px solid #383f54;
+  border-radius: 6px;
+  font-size: 12px;
+}
+
 /* =====================================
    FLIP CONTROLS
 ===================================== */
 
-.transform-flips {
-  grid-column: 1 / -1;
+.scale-content > .transform-flips {
+  grid-column: 2;
   grid-row: 2;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
 }
 
 .transform-flips button {
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 3px;
+  width: 100%;
   min-width: 0;
-  min-height: 36px;
-  padding: 5px;
+  min-height: 43px;
+  padding: 4px;
+  box-sizing: border-box;
   background: #292f42;
   color: #aeb8ca;
   border: 1px solid #3a4258;
   border-radius: 7px;
-  font-size: 11px;
+  font-size: 9px;
   cursor: pointer;
 }
 
@@ -373,6 +463,114 @@
   background: #20382e;
   border-color: #78dca0;
 }
+
+/* =====================================
+   MOBILE SCALE
+===================================== */
+
+@media (max-width: 600px) {
+  .scale-content {
+    grid-template-columns: minmax(0, 1fr) minmax(105px, 34%);
+    grid-template-rows: minmax(0, 1fr) auto;
+    gap: 7px;
+  }
+
+  .scale-swipe {
+    min-height: 115px;
+    padding: 8px;
+  }
+
+  .scale-content > .transform-side-values {
+    gap: 6px;
+  }
+
+  .scale-content > .transform-side-values > label input {
+    height: 32px;
+  }
+
+  .scale-content > .transform-flips {
+    gap: 5px;
+  }
+
+  .transform-flips button {
+    min-height: 38px;
+    font-size: 8px;
+  }
+
+  .move-content {
+  grid-template-columns: minmax(0, 1fr) 76px;
+  gap: 8px;
+}
+
+.move-side-values {
+  gap: 9px;
+}
+
+.move-side-values input {
+  height: 38px;
+  font-size: 13px;
+}
+}
+
+/* =====================================
+   SMALL PHONES
+===================================== */
+
+@media (max-width: 360px) {
+  .scale-content {
+    grid-template-columns: minmax(0, 1fr) minmax(96px, 36%);
+    gap: 6px;
+  }
+
+  .scale-heading > span {
+    font-size: 9px;
+  }
+
+  .scale-heading button {
+    width: 26px;
+    height: 27px;
+  }
+
+  .scale-content > .transform-side-values > label input {
+    height: 30px;
+    padding: 0 4px;
+    font-size: 11px;
+  }
+
+  .transform-flips button {
+    min-height: 35px;
+    font-size: 8px;
+  }
+
+  .move-content {
+  grid-template-columns: minmax(0, 1fr) 68px;
+  gap: 6px;
+}
+
+.move-side-values input {
+  padding: 0 5px;
+  font-size: 12px;
+}
+}
+
+/* =====================================
+   SHORT SCREENS
+===================================== */
+
+@media (max-height: 600px) {
+  .scale-content > .transform-side-values {
+    gap: 4px;
+  }
+
+  .scale-content > .transform-side-values > label input {
+    height: 28px;
+  }
+
+  .transform-flips button {
+    min-height: 30px;
+  }
+}
+
 
 /* =====================================
    EMPTY STATE
@@ -415,7 +613,7 @@
   }
 
   .scale-content {
-    grid-template-columns: minmax(0, 1fr) 100px;
+    grid-template-columns: minmax(0, 1fr) minmax(115px, 27%);
   }
 }
 
@@ -450,14 +648,14 @@
   }
 
   .scale-content {
-    grid-template-columns: minmax(0, 1fr) 90px;
+    grid-template-columns: minmax(0, 1fr) minmax(100px, 32%);
     gap: 8px;
   }
 
   .move-pad,
   .scale-swipe {
-    min-height: 135px;
-    padding: 9px;
+    min-height: 115px;
+    padding: 8px;
   }
 
   .rotation-dial {
@@ -483,8 +681,21 @@
     min-height: 35px;
   }
 
+  .scale-content > .transform-side-values {
+    gap: 7px;
+  }
+
+  .scale-content > .transform-side-values > label input {
+    height: 32px;
+  }
+
+  .transform-flips {
+    gap: 5px;
+  }
+
   .transform-flips button {
-    min-height: 38px;
+    min-height: 32px;
+    font-size: 9px;
   }
 }
 
@@ -504,7 +715,7 @@
   }
 
   .scale-content {
-    grid-template-columns: minmax(0, 1fr) 82px;
+    grid-template-columns: minmax(0, 1fr) minmax(94px, 35%);
     gap: 6px;
   }
 
@@ -522,6 +733,25 @@
   .rotation-side-values input {
     padding: 0 4px;
     font-size: 11px;
+  }
+
+  .scale-content > .transform-side-values {
+    gap: 6px;
+  }
+
+  .scale-heading > span {
+    font-size: 9px;
+  }
+
+  .scale-heading button {
+    width: 26px;
+    height: 27px;
+  }
+
+  .transform-flips button {
+    gap: 3px;
+    padding: 4px 2px;
+    font-size: 8px;
   }
 }
 
@@ -542,10 +772,22 @@
 
   .move-pad,
   .scale-swipe {
-    min-height: 110px;
+    min-height: 100px;
   }
 
   .rotation-dial {
     width: min(100%, 125px);
+  }
+
+  .scale-content > .transform-side-values {
+    gap: 5px;
+  }
+
+  .scale-content > .transform-side-values > label input {
+    height: 29px;
+  }
+
+  .transform-flips button {
+    min-height: 29px;
   }
 }

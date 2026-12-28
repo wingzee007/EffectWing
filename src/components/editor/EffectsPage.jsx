@@ -1,5 +1,7 @@
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+
+import { renderLayerWithEffects } from "../../utils/effectsRenderer.js";
 
 import {
   X,
@@ -27,6 +29,11 @@ import {
 import "../../styles/effectsPage.css";
 
 // ========================================
+// EFFECT PREVIEW STYLES
+// ========================================
+
+
+// ========================================
 // CATEGORY ICONS
 // ========================================
 
@@ -43,10 +50,346 @@ const categoryIcons = {
 };
 
 const SEGMENT_COUNT = 20;
+const EFFECT_PREVIEW_IMAGE = `${import.meta.env.BASE_URL}brand/SCENE.jpg`;
+
+// ========================================
+// EFFECT PREVIEW CONFIGURATION
+// ========================================
+
+
+const getEffectPreviewInstance = (effect) => {
+  const previewEffect = createEffectInstance(effect.type);
+
+  if (!previewEffect) return null;
+
+  const previewSettings = {
+    // ========================================
+    // LIGHT & COLOR
+    // ========================================
+
+    "dark-glow": {
+      intensity: 90,
+      radius: 55,
+      opacity: 95
+    },
+
+    "light-glow": {
+      intensity: 90,
+      radius: 55,
+      opacity: 95
+    },
+
+    "soft-glow": {
+      intensity: 85,
+      radius: 45,
+      opacity: 90
+    },
+
+    "long-shadow": {
+      distance: 100,
+      angle: 45,
+      opacity: 90,
+      color: "#000000"
+    },
+
+    "radial-shadow": {
+      intensity: 90,
+      radius: 35,
+      opacity: 90,
+      color: "#000000"
+    },
+
+    "bump-map": {
+      strength: 90,
+      softness: 35,
+      depth: 85
+    },
+
+    "rays": {
+      intensity: 90,
+      length: 90,
+      angle: 0
+    },
+
+    // ========================================
+    // GRADIENT
+    // ========================================
+
+    "four-color-gradient": {
+      opacity: 95,
+      color1: "#ff1744",
+      color2: "#ffea00",
+      color3: "#00e5ff",
+      color4: "#7c4dff"
+    },
+
+    "gradient-overlay": {
+      opacity: 90,
+      angle: 45,
+      color1: "#ff1744",
+      color2: "#1600a8"
+    },
+
+    "linear-gradient": {
+      opacity: 90,
+      angle: 45,
+      color1: "#ff1744",
+      color2: "#1600a8"
+    },
+
+    "radial-gradient": {
+      opacity: 90,
+      scale: 100,
+      color1: "#ffffff",
+      color2: "#1600a8"
+    },
+
+    // ========================================
+    // BLUR
+    // ========================================
+
+    "gaussian-blur": {
+      radius: 12
+    },
+
+    "motion-blur": {
+      distance: 65,
+      angle: 30
+    },
+
+    "radial-blur": {
+      amount: 75,
+      centerX: 50,
+      centerY: 50
+    },
+
+    "lens-blur": {
+      radius: 16,
+      brightness: 15
+    },
+
+    "zoom-blur": {
+      amount: 80,
+      centerX: 50,
+      centerY: 50
+    },
+
+    // ========================================
+    // DISTORTION
+    // ========================================
+
+    "rgb-split": {
+      distance: 18,
+      angle: 0
+    },
+
+    "chromatic-aberration": {
+      amount: 35,
+      angle: 45
+    },
+
+    "wave": {
+      amplitude: 35,
+      frequency: 8,
+      angle: 0
+    },
+
+    "ripple": {
+      strength: 55,
+      wavelength: 16
+    },
+
+    "twirl": {
+      angle: 270,
+      radius: 75
+    },
+
+    "pixelate": {
+      size: 14
+    },
+
+    // ========================================
+    // NOISE
+    // ========================================
+
+    "add-noise": {
+      amount: 55,
+      monochrome: false
+    },
+
+    "film-grain": {
+      amount: 65,
+      size: 65
+    },
+
+    "noise-reduction": {
+      strength: 90
+    },
+
+    // ========================================
+    // RETRO
+    // ========================================
+
+    "film": {
+      intensity: 90,
+      grain: 75,
+      fade: 35
+    },
+
+    "vhs": {
+      intensity: 95,
+      noise: 75,
+      distortion: 70
+    },
+
+    // ========================================
+    // EDGES
+    // ========================================
+
+    "edge-detect": {
+      strength: 100,
+      threshold: 15
+    },
+
+    "find-edges": {
+      amount: 100,
+      invert: false
+    },
+
+    "emboss": {
+      strength: 100,
+      angle: 135,
+      depth: 5
+    },
+
+    "outline": {
+      thickness: 4,
+      opacity: 100,
+      color: "#ffffff"
+    },
+
+    // ========================================
+    // STYLIZE
+    // ========================================
+
+    "sketch": {
+      amount: 100,
+      intensity: 90
+    },
+
+    "cartoon": {
+      strength: 100,
+      detail: 75,
+      colors: 6
+    },
+
+    "halftone": {
+      amount: 100,
+      dotSize: 6,
+      contrast: 150
+    },
+
+    "oil-paint": {
+      intensity: 100,
+      brushSize: 12
+    }
+  };
+
+  previewEffect.enabled = true;
+
+  previewEffect.settings = {
+    ...(previewEffect.settings || {}),
+    ...(previewSettings[effect.type] || {})
+  };
+
+  return previewEffect;
+};
+
 
 // ========================================
 // EFFECTS PAGE
 // ========================================
+
+function EffectCardPreview({ effect, src }) {
+  const canvasRef = useRef(null);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const image = new Image();
+    image.decoding = "async";
+
+    image.onload = () => {
+      if (cancelled) return;
+
+      try {
+        // Get the effect's original default settings.
+const previewEffect = getEffectPreviewInstance(effect);
+
+        if (!previewEffect) return;
+
+        previewEffect.enabled = true;
+
+        // Use the actual editor effect renderer.
+        const result = renderLayerWithEffects(
+          image,
+          [previewEffect],
+          {},
+          {
+            preview: true,
+            maxDimension: 240
+          }
+        );
+
+        if (cancelled || !result) return;
+
+        const canvas = canvasRef.current;
+        if (!canvas) return;
+
+        canvas.width = result.width;
+        canvas.height = result.height;
+
+        const context = canvas.getContext("2d");
+
+        if (!context) return;
+
+        context.clearRect(
+          0,
+          0,
+          canvas.width,
+          canvas.height
+        );
+
+        context.drawImage(result, 0, 0);
+      } catch (error) {
+        console.warn(
+          `Effect preview failed: ${effect.type}`,
+          error
+        );
+      }
+    };
+
+    image.onerror = () => {
+      console.warn("Effect preview image failed to load.");
+    };
+
+    image.src = src;
+
+    return () => {
+      cancelled = true;
+      image.onload = null;
+      image.onerror = null;
+    };
+  }, [effect.type, src]);
+
+  return (
+    <canvas
+      ref={canvasRef}
+      className="effect-preview-canvas"
+      aria-label={`${effect.name} preview`}
+    />
+  );
+}
 
 function EffectsPage({
   layers = [],
@@ -65,6 +408,88 @@ function EffectsPage({
 
   const [search, setSearch] = useState("");
   const [expandedEffects, setExpandedEffects] = useState({});
+  // ======================================
+// RESIZABLE EFFECTS PANEL
+// ======================================
+
+const [effectsPanelWidth, setEffectsPanelWidth] = useState(380);
+
+const effectsPageRef = useRef(null);
+const resizeStartRef = useRef(null);
+
+const handleResizeStart = (event) => {
+  if (event.button !== 0) return;
+
+  event.preventDefault();
+
+  resizeStartRef.current = {
+    startX: event.clientX,
+    startWidth: effectsPanelWidth
+  };
+
+  event.currentTarget.focus();
+  event.currentTarget.setPointerCapture(event.pointerId);
+};
+
+const handleResizeMove = (event) => {
+  if (!resizeStartRef.current) return;
+
+  const pageWidth =
+    effectsPageRef.current?.getBoundingClientRect().width || 0;
+
+  const minWidth = 320;
+  const maxWidth = Math.max(
+    minWidth,
+    Math.min(650, pageWidth - 420)
+  );
+
+  const delta =
+    resizeStartRef.current.startX - event.clientX;
+
+  const nextWidth = Math.min(
+    maxWidth,
+    Math.max(
+      minWidth,
+      resizeStartRef.current.startWidth + delta
+    )
+  );
+
+  setEffectsPanelWidth(nextWidth);
+};
+
+const handleResizeEnd = (event) => {
+  resizeStartRef.current = null;
+
+  if (event.currentTarget.hasPointerCapture?.(event.pointerId)) {
+    event.currentTarget.releasePointerCapture(event.pointerId);
+  }
+};
+
+const handleResizeKeyDown = (event) => {
+  if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") {
+    return;
+  }
+
+  event.preventDefault();
+
+  const pageWidth =
+    effectsPageRef.current?.getBoundingClientRect().width || 0;
+
+  const minWidth = 320;
+  const maxWidth = Math.max(
+    minWidth,
+    Math.min(650, pageWidth - 420)
+  );
+
+  const direction = event.key === "ArrowLeft" ? 1 : -1;
+
+  setEffectsPanelWidth((previous) =>
+    Math.min(
+      maxWidth,
+      Math.max(minWidth, previous + direction * 20)
+    )
+  );
+};
 
   // ======================================
   // IMAGE LAYERS
@@ -469,7 +894,13 @@ function EffectsPage({
   // ======================================
 
   return (
-    <main className="effects-page">
+    <main
+  ref={effectsPageRef}
+  className="effects-page"
+  style={{
+    "--effects-panel-width": `${effectsPanelWidth}px`
+  }}
+>
 
       {/* HEADER */}
       <header className="effects-header">
@@ -500,6 +931,26 @@ function EffectsPage({
           )}
         </div>
       </section>
+
+      {/* DESKTOP PANEL RESIZER */}
+<div
+  className="effects-resize-divider"
+  role="separator"
+  aria-label="Resize effects panel"
+  aria-orientation="vertical"
+  aria-valuemin={320}
+  aria-valuemax={650}
+  aria-valuenow={Math.round(effectsPanelWidth)}
+  tabIndex={0}
+  onPointerDown={handleResizeStart}
+  onPointerMove={handleResizeMove}
+  onPointerUp={handleResizeEnd}
+  onPointerCancel={handleResizeEnd}
+  onLostPointerCapture={() => {
+    resizeStartRef.current = null;
+  }}
+  onKeyDown={handleResizeKeyDown}
+/>
 
       {/* IMAGE SELECTION */}
       <section className="effects-image-section">
@@ -600,44 +1051,54 @@ function EffectsPage({
         </nav>
 
         {/* EFFECT GALLERY */}
-        <div className="effects-gallery">
-          <div className="effects-gallery-heading">
-            <h3>
-              {search.trim()
-                ? "Search Results"
-                : activeCategory}
-            </h3>
+        
+{/* EFFECT GALLERY */}
+{/* EFFECT GALLERY */}
+<div className="effects-gallery">
 
-            <span>{visibleEffects.length} effects</span>
+  <div className="effects-gallery-heading">
+    <h3>
+      {search.trim() ? "Search Results" : activeCategory}
+    </h3>
+
+    <span>{visibleEffects.length} effects</span>
+  </div>
+
+  {visibleEffects.length > 0 ? (
+    <div className="effects-grid">
+
+      {visibleEffects.map((effect) => (
+        <button
+          className="effect-card"
+          key={effect.type}
+          type="button"
+          title={`Add ${effect.name}`}
+          disabled={!selectedImage}
+          onClick={() => handleAddEffect(effect.type)}
+        >
+          <div className="effect-card-preview">
+            <EffectCardPreview
+              effect={effect}
+              src={EFFECT_PREVIEW_IMAGE}
+            />
           </div>
 
-          {visibleEffects.length > 0 ? (
-            <div className="effects-grid">
-              {visibleEffects.map((effect) => (
-                <button
-                  className="effect-card"
-                  key={effect.type}
-                  type="button"
-                  title={`Add ${effect.name}`}
-                  disabled={!selectedImage}
-                  onClick={() =>
-                    handleAddEffect(effect.type)
-                  }
-                >
-                  <div className="effect-card-preview">
-                    <Sparkles size={23} />
-                  </div>
+          <span className="effect-card-name">
+            {effect.name}
+          </span>
+        </button>
+      ))}
 
-                  <span>{effect.name}</span>
-                </button>
-              ))}
-            </div>
-          ) : (
-            <div className="effects-no-results">
-              No effects found.
-            </div>
-          )}
-        </div>
+    </div>
+  ) : (
+    <div className="effects-applied-empty">
+      <Search size={22} />
+      <span>No effects found.</span>
+    </div>
+  )}
+
+</div>
+
 
         {/* APPLIED EFFECTS */}
         <div className="effects-applied-section">

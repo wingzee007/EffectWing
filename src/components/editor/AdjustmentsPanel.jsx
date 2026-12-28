@@ -3,7 +3,8 @@ import {
   Sun,
   Contrast,
   Droplets,
-  SlidersHorizontal
+  SlidersHorizontal,
+  RotateCcw
 } from "lucide-react";
 
 import "../../styles/adjustments.css";
@@ -65,14 +66,18 @@ function AdjustmentsPanel({
     const newValue = Number(event.target.value);
 
     if (
-      !Number.isFinite(newValue) ||
-      newValue === value ||
-      typeof onChange !== "function"
+      Number.isFinite(newValue) &&
+      newValue !== value &&
+      typeof onChange === "function"
     ) {
-      return;
+      onChange(activeOption.id, newValue);
     }
+  };
 
-    onChange(activeOption.id, newValue);
+  const handleReset = () => {
+    if (value !== 0 && typeof onChange === "function") {
+      onChange(activeOption.id, 0);
+    }
   };
 
   return (
@@ -81,20 +86,55 @@ function AdjustmentsPanel({
       <div className="adjustment-slider-area">
 
         <div className="adjustment-value">
-          <span>{activeOption.label}</span>
-          <span>{value}</span>
+
+          <div className="adjustment-value-info">
+            <span className="adjustment-active-label">
+              {activeOption.label}
+            </span>
+
+            <span className="adjustment-active-value">
+              {value > 0 ? `+${value}` : value}
+            </span>
+          </div>
+
+          <button
+            type="button"
+            className="adjustment-reset-btn"
+            onClick={handleReset}
+            disabled={value === 0}
+            aria-label={`Reset ${activeOption.label}`}
+            title="Reset adjustment"
+          >
+            <RotateCcw size={15} />
+            <span>Reset</span>
+          </button>
+
         </div>
 
-        <input
-          type="range"
-          className="adjustment-slider"
-          min={activeOption.min}
-          max={activeOption.max}
-          step={1}
-          value={value}
-          onChange={handleSliderChange}
-          aria-label={`${activeOption.label} adjustment`}
-        />
+        <div className="adjustment-slider-container">
+
+          <span className="adjustment-slider-limit">-100</span>
+
+          <input
+            type="range"
+            className="adjustment-slider"
+            min={activeOption.min}
+            max={activeOption.max}
+            step={1}
+            value={value}
+            onChange={handleSliderChange}
+            aria-label={`${activeOption.label} adjustment`}
+          />
+
+          <span className="adjustment-slider-limit">+100</span>
+
+        </div>
+
+        <div className="adjustment-slider-center">
+          <span />
+          <span>0</span>
+          <span />
+        </div>
 
       </div>
 
@@ -103,6 +143,14 @@ function AdjustmentsPanel({
         {adjustmentOptions.map((option) => {
           const Icon = option.icon;
           const isActive = activeOption.id === option.id;
+
+          const optionValue = Number(
+            adjustments[option.id] ?? 0
+          );
+
+          const hasValue =
+            Number.isFinite(optionValue) &&
+            optionValue !== 0;
 
           return (
             <button
@@ -121,8 +169,19 @@ function AdjustmentsPanel({
                 }
               }}
             >
-              <Icon size={34} strokeWidth={2} />
-              <span>{option.label}</span>
+              <span className="adjustment-option-icon">
+                <Icon size={22} strokeWidth={1.8} />
+              </span>
+
+              <span className="adjustment-option-label">
+                {option.label}
+              </span>
+
+              <span
+                className={`adjustment-option-indicator ${
+                  hasValue ? "has-value" : ""
+                }`}
+              />
             </button>
           );
         })}

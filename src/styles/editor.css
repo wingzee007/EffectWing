@@ -127,9 +127,7 @@
 
 .canvas-stage {
   position: relative;
-
   flex: 0 1 auto;
-
   width: auto;
   height: 100%;
 
@@ -139,20 +137,15 @@
   max-height: 100%;
 
   margin: auto;
-
   transform-origin: center center;
-
   box-sizing: border-box;
+  overflow: visible;
 }
-
-/* Actual project canvas */
 
 .editor-canvas {
   display: block;
-
   width: 100%;
   height: 100%;
-
   max-width: 100%;
   max-height: 100%;
 
@@ -160,15 +153,10 @@
   user-select: none;
 }
 
-/* =========================================
-   CANVAS ZOOM CONTROLS
-========================================= */
-
 .canvas-zoom-controls {
   position: absolute;
   top: 12px;
   right: 12px;
-
   z-index: 5;
 
   display: flex;
@@ -196,7 +184,6 @@
 
   background: transparent;
   color: #ffffff;
-
   cursor: pointer;
 }
 
@@ -205,23 +192,21 @@
   color: #35d98a;
 }
 
-/* =========================================
-   SELECTION OVERLAY
-========================================= */
-
 .selection-overlay {
   position: absolute;
-  z-index: 4;
+  z-index: 10;
 
   border: 1px solid #35d98a;
-
   box-sizing: border-box;
+
   touch-action: none;
   cursor: move;
+  pointer-events: auto;
 }
 
 .transform-handle {
   position: absolute;
+  z-index: 11;
 
   width: 10px;
   height: 10px;
@@ -231,12 +216,15 @@
   border-radius: 50%;
 
   transform: translate(-50%, -50%);
-
   box-sizing: border-box;
+
+  pointer-events: auto;
+  touch-action: none;
 }
 
 .transform-rotate-handle {
   position: absolute;
+  z-index: 12;
 
   top: -28px;
   left: 50%;
@@ -251,6 +239,8 @@
   transform: translateX(-50%);
 
   cursor: grab;
+  pointer-events: auto;
+  touch-action: none;
 }
 
 /* =========================================
@@ -595,21 +585,182 @@
     height: 46px;
   }
 
+ @media (max-width: 600px) {
   .editor-workspace {
     grid-template-rows:
-      minmax(110px, 1fr)
-      minmax(115px, 35%)
-      minmax(60px, 68px);
+      minmax(150px, 1fr)
+      minmax(160px, 32dvh)
+      minmax(70px, 78px);
   }
 
   .editor-workspace.panel-closed {
     grid-template-rows:
-      minmax(110px, 1fr)
-      minmax(115px, 35%);
+      minmax(150px, 1fr)
+      minmax(160px, 32dvh);
   }
+}
 
   .editor-toolbar {
     flex-basis: 54px;
     height: 54px;
+  }
+}
+
+/* =========================================
+   TRANSFORM HANDLES - TOUCH IMPROVEMENTS
+========================================= */
+
+.selection-overlay {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.transform-handle {
+  width: 12px;
+  height: 12px;
+}
+
+/* Larger invisible touch area around each handle */
+.transform-handle::after {
+  content: "";
+  position: absolute;
+  width: 32px;
+  height: 32px;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+}
+
+.transform-rotate-handle {
+  width: 14px;
+  height: 14px;
+}
+
+.transform-rotate-handle::after {
+  content: "";
+  position: absolute;
+  width: 36px;
+  height: 36px;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+}
+
+.transform-handle,
+.transform-rotate-handle {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.transform-rotate-handle:active {
+  cursor: grabbing;
+}
+
+/* Prevent accidental browser gestures on editor drag controls */
+.move-pad,
+.scale-swipe,
+.rotation-dial {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* =========================================
+   MOBILE CANVAS SPACE
+========================================= */
+
+@media (max-width: 600px) {
+  .canvas-container {
+    padding: 10px;
+  }
+
+  .canvas-stage {
+    max-width: 100%;
+    max-height: 100%;
+  }
+
+  .selection-overlay {
+    border-width: 1.5px;
+  }
+
+  .transform-handle {
+    width: 13px;
+    height: 13px;
+  }
+
+  .transform-rotate-handle {
+    width: 15px;
+    height: 15px;
+    top: -30px;
+  }
+
+  .canvas-zoom-controls {
+    z-index: 15;
+  }
+}
+
+/* Small phone screens */
+@media (max-width: 360px) {
+  .canvas-container {
+    padding: 8px;
+  }
+
+  .canvas-zoom-controls button {
+    min-width: 27px;
+    min-height: 27px;
+  }
+}
+
+/* Improved touch interaction */
+.transform-handle,
+.transform-rotate-handle {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* Larger invisible touch area */
+.transform-handle::after {
+  content: "";
+  position: absolute;
+  width: 38px;
+  height: 38px;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+}
+
+/* Rotation touch area */
+.transform-rotate-handle::after {
+  content: "";
+  position: absolute;
+  width: 42px;
+  height: 42px;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+}
+
+.selection-overlay {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+@media (max-width: 600px) {
+  .transform-handle {
+    width: 13px;
+    height: 13px;
+  }
+
+  .transform-rotate-handle {
+    width: 15px;
+    height: 15px;
   }
 }

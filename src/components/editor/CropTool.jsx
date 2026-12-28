@@ -1,6 +1,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { X, Check, RotateCcw, Crop } from "lucide-react";
+import { renderLayerWithEffects } from "../../utils/effectsRenderer";
 
 const PRESETS = [
   { label: "Freeform", value: "freeform" },
@@ -30,6 +31,11 @@ function CropTool({ layer, onApply, onCancel }) {
 
   const [imageAspect, setImageAspect] = useState(1);
   const [processing, setProcessing] = useState(false);
+
+  const previewCanvasRef = useRef(null);
+
+const [sourceImage, setSourceImage] = useState(null);
+const [sourceReady, setSourceReady] = useState(false);
 
 
   const calculateCrop = (ratio) => {
@@ -115,32 +121,113 @@ useEffect(() => {
   if (!layer?.src) return;
 
   let cancelled = false;
-  const image = new Image();
 
-  image.onload = () => {
-    if (cancelled) return;
+  const loadProcessedImage = async () => {
+    setSourceReady(false);
+    setSourceImage(null);
 
-    if (image.naturalWidth > 0 && image.naturalHeight > 0) {
-      const aspect = image.naturalWidth / image.naturalHeight;
+    try {
+      const image = new Image();
 
-      setImageAspect(aspect);
+      await new Promise((resolve, reject) => {
+        image.onload = resolve;
+        image.onerror = () =>
+          reject(new Error("Unable to load crop source image."));
+
+        image.src = layer.src;
+      });
+
+      if (!image.naturalWidth || !image.naturalHeight) {
+        throw new Error("Invalid source image dimensions.");
+      }
+
+      const effects = Array.isArray(layer.effects)
+        ? layer.effects
+        : [];
+
+      const adjustments =
+        layer.adjustments &&
+        typeof layer.adjustments === "object"
+          ? layer.adjustments
+          : {};
+
+      const processedImage = renderLayerWithEffects(
+        image,
+        effects,
+        adjustments,
+        {
+          preview: false
+        }
+      );
+
+      if (!processedImage) {
+        throw new Error("Unable to process the image for cropping.");
+      }
+
+      if (cancelled) return;
+
+      setSourceImage(processedImage);
+
+      setImageAspect(
+        processedImage.width / processedImage.height
+      );
+
+      setSourceReady(true);
+    } catch (error) {
+      console.error("Crop source processing failed:", error);
+
+      if (!cancelled) {
+        alert(error.message || "Unable to prepare the crop preview.");
+      }
     }
   };
 
-  image.onerror = () => {
-    if (!cancelled) {
-      console.error("Failed to load crop preview image.");
-    }
-  };
-
-  image.src = layer.src;
+  loadProcessedImage();
 
   return () => {
     cancelled = true;
-    image.onload = null;
-    image.onerror = null;
   };
-}, [layer?.src]);
+}, [
+  layer?.src,
+  layer?.effects,
+  layer?.adjustments
+]);
+
+useEffect(() => {
+  const canvas = previewCanvasRef.current;
+
+  if (!canvas || !sourceImage || !sourceReady) return;
+
+  const maxDimension = 560;
+  const scale = Math.min(
+    maxDimension / sourceImage.width,
+    maxDimension / sourceImage.height
+  );
+
+  canvas.width = Math.max(
+    1,
+    Math.round(sourceImage.width * scale)
+  );
+
+  canvas.height = Math.max(
+    1,
+    Math.round(sourceImage.height * scale)
+  );
+
+  const context = canvas.getContext("2d");
+
+  if (!context) return;
+
+  context.clearRect(0, 0, canvas.width, canvas.height);
+
+  context.drawImage(
+    sourceImage,
+    0,
+    0,
+    canvas.width,
+    canvas.height
+  );
+}, [sourceImage, sourceReady]);
 
   
 
@@ -507,11 +594,11 @@ const applyCrop = async () => {
           onPointerUp={handlePointerUp}
           onPointerCancel={handlePointerUp}
         >
-          <img
-            src={layer.src}
-            alt="Crop preview"
-            draggable="false"
-          />
+         <canvas
+          ref={previewCanvasRef}
+          className="crop-preview-canvas"
+          draggable="false"
+        />
 
           <div className="crop-dark-overlay" />
 
@@ -901,6 +988,17 @@ const applyCrop = async () => {
           opacity: 0.6;
           cursor: wait;
         }
+
+        .crop-preview-canvas {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+  user-select: none;
+}
       `}</style>
     </div>
   );

@@ -212,19 +212,37 @@ const applyPixelEffects = (canvas, effects) => {
 // ADJUSTMENT EFFECTS
 // ========================================
 
-const createAdjustmentEffects = (adjustments) => {
+
+// ========================================
+// ADJUSTMENT EFFECTS
+// ========================================
+
+const normalizeAdjustments = (adjustments) => {
+  // Normal format used by Editor.jsx.
   if (
-    !adjustments ||
-    typeof adjustments !== "object" ||
-    Array.isArray(adjustments)
+    adjustments &&
+    typeof adjustments === "object" &&
+    !Array.isArray(adjustments)
   ) {
-    return [];
+    return adjustments;
   }
 
-  const exposure = getAdjustmentValue(adjustments.exposure);
-  const brightness = getAdjustmentValue(adjustments.brightness);
-  const contrast = getAdjustmentValue(adjustments.contrast);
-  const saturation = getAdjustmentValue(adjustments.saturation);
+  // Empty arrays can occur when older crop logic resets adjustments.
+  if (Array.isArray(adjustments) && adjustments.length === 0) {
+    return {};
+  }
+
+  // Invalid or unsupported data should not break rendering.
+  return {};
+};
+
+const createAdjustmentEffects = (adjustments) => {
+  const normalized = normalizeAdjustments(adjustments);
+
+  const exposure = getAdjustmentValue(normalized.exposure);
+  const brightness = getAdjustmentValue(normalized.brightness);
+  const contrast = getAdjustmentValue(normalized.contrast);
+  const saturation = getAdjustmentValue(normalized.saturation);
 
   const effects = [];
 
@@ -270,6 +288,7 @@ const createAdjustmentEffects = (adjustments) => {
 
   return effects;
 };
+
 
 // ========================================
 // RUN NON-PIXEL EFFECTS

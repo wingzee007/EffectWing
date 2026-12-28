@@ -11,9 +11,16 @@ import {
   FlipVertical
 } from "lucide-react";
 
-function TransformPanel({ layer, onUpdateLayer, coordinateScale = 1 }) {
+function TransformPanel({
+  layer,
+  onUpdateLayer,
+  coordinateScale = 1
+}) {
   const [activeMode, setActiveMode] = useState("move");
   const [aspectLocked, setAspectLocked] = useState(false);
+
+  const [xDraft, setXDraft] = useState(String(layer?.x ?? 0));
+  const [yDraft, setYDraft] = useState(String(layer?.y ?? 0));
 
   const moveRef = useRef(null);
   const scaleRef = useRef(null);
@@ -30,6 +37,7 @@ function TransformPanel({ layer, onUpdateLayer, coordinateScale = 1 }) {
   }
 
   // SAFE VALUE HELPERS
+
   const clamp = (value, min, max, fallback) => {
     const number = Number(value);
 
@@ -47,7 +55,14 @@ function TransformPanel({ layer, onUpdateLayer, coordinateScale = 1 }) {
     onUpdateLayer({ [property]: value });
   };
 
-  const updateDimensions = (width, height) => {
+  const updateDimensions = (
+    width,
+    height,
+    fixedCenterX =
+      Number(layer.x || 0) + Number(layer.width || 1) / 2,
+    fixedCenterY =
+      Number(layer.y || 0) + Number(layer.height || 1) / 2
+  ) => {
     const safeWidth = Number(width);
     const safeHeight = Number(height);
 
@@ -58,49 +73,115 @@ function TransformPanel({ layer, onUpdateLayer, coordinateScale = 1 }) {
       return;
     }
 
-    update("width", Math.max(1, safeWidth));
-    update("height", Math.max(1, safeHeight));
+    const nextWidth = Math.max(1, safeWidth);
+    const nextHeight = Math.max(1, safeHeight);
+
+    onUpdateLayer?.({
+      width: nextWidth,
+      height: nextHeight,
+      x: fixedCenterX - nextWidth / 2,
+      y: fixedCenterY - nextHeight / 2
+    });
   };
 
   // MOVE CONTROL
+
+  const updatePosition = (x, y) => {
+    if (
+      !Number.isFinite(x) ||
+      !Number.isFinite(y)
+    ) {
+      return;
+    }
+
+    onUpdateLayer?.({ x, y });
+  };
+
   const handleMoveStart = (event) => {
     event.preventDefault();
 
-    try {
-      event.currentTarget.setPointerCapture(event.pointerId);
-    } catch (error) {
-      console.warn("Unable to capture move pointer:", error);
-    }
+    const safeScale =
+      Number.isFinite(coordinateScale) && coordinateScale > 0
+        ? coordinateScale
+        : 1;
 
     moveRef.current = {
+      pointerId: event.pointerId,
       pointerX: event.clientX,
       pointerY: event.clientY,
       startX: Number(layer.x) || 0,
-      startY: Number(layer.y) || 0
+      startY: Number(layer.y) || 0,
+      coordinateScale: safeScale
     };
+
+    try {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    } catch {
+      moveRef.current = null;
+    }
   };
 
   const handleMove = (event) => {
-    if (!moveRef.current) return;
-
     const start = moveRef.current;
 
-    const safeScale = Number.isFinite(coordinateScale)
-      ? coordinateScale
-      : 1;
+    if (
+      !start ||
+      start.pointerId !== event.pointerId
+    ) {
+      return;
+    }
 
-    const dx = (event.clientX - start.pointerX) * safeScale;
-    const dy = (event.clientY - start.pointerY) * safeScale;
+    const dx =
+      (event.clientX - start.pointerX) *
+      start.coordinateScale;
 
-    update("x", start.startX + dx);
-    update("y", start.startY + dy);
+    const dy =
+      (event.clientY - start.pointerY) *
+      start.coordinateScale;
+
+    updatePosition(
+      start.startX + dx,
+      start.startY + dy
+    );
   };
 
-  const handleMoveEnd = () => {
-    moveRef.current = null;
+  const handleMoveEnd = (event) => {
+    if (
+      moveRef.current &&
+      moveRef.current.pointerId === event.pointerId
+    ) {
+      moveRef.current = null;
+    }
+  };
+
+  const commitPositionInput = (axis, value) => {
+    if (value.trim() === "") {
+      const fallback = Number(layer[axis]) || 0;
+
+      if (axis === "x") {
+        setXDraft(String(fallback));
+      } else {
+        setYDraft(String(fallback));
+      }
+
+      return;
+    }
+
+    const number = Number(value);
+
+    if (!Number.isFinite(number)) return;
+
+    update(axis, number);
+
+    if (axis === "x") {
+      setXDraft(String(number));
+    } else {
+      setYDraft(String(number));
+    }
   };
 
   // ROTATION DIAL
+
   const handleRotation = (event) => {
     const rect = event.currentTarget.getBoundingClientRect();
 
@@ -110,7 +191,8 @@ function TransformPanel({ layer, onUpdateLayer, coordinateScale = 1 }) {
     const dx = event.clientX - centerX;
     const dy = event.clientY - centerY;
 
-    let angle = Math.atan2(dy, dx) * (180 / Math.PI) + 90;
+    let angle =
+      Math.atan2(dy, dx) * (180 / Math.PI) + 90;
 
     angle = (angle + 360) % 360;
 
@@ -123,34 +205,56 @@ function TransformPanel({ layer, onUpdateLayer, coordinateScale = 1 }) {
     try {
       event.currentTarget.setPointerCapture(event.pointerId);
     } catch (error) {
-      console.warn("Unable to capture rotation pointer:", error);
+      console.warn(
+        "Unable to capture rotation pointer:",
+        error
+      );
     }
 
     handleRotation(event);
   };
 
   // SCALE CONTROL
+
   const handleScaleStart = (event) => {
     event.preventDefault();
 
     try {
       event.currentTarget.setPointerCapture(event.pointerId);
     } catch (error) {
-      console.warn("Unable to capture scale pointer:", error);
+      console.warn(
+        "Unable to capture scale pointer:",
+        error
+      );
     }
 
     scaleRef.current = {
+      pointerId: event.pointerId,
       pointerX: event.clientX,
       width: Number(layer.width) || 1,
-      height: Number(layer.height) || 1
+      height: Number(layer.height) || 1,
+      centerX:
+        (Number(layer.x) || 0) +
+        (Number(layer.width) || 1) / 2,
+      centerY:
+        (Number(layer.y) || 0) +
+        (Number(layer.height) || 1) / 2
     };
   };
 
   const handleScale = (event) => {
-    if (!scaleRef.current) return;
-
     const start = scaleRef.current;
+
+    if (
+      !start ||
+      start.pointerId !== event.pointerId
+    ) {
+      return;
+    }
+
     const dx = event.clientX - start.pointerX;
+
+    // Smooth proportional zoom.
 
     const factor = clamp(
       Math.exp(dx * 0.004),
@@ -161,15 +265,23 @@ function TransformPanel({ layer, onUpdateLayer, coordinateScale = 1 }) {
 
     updateDimensions(
       start.width * factor,
-      start.height * factor
+      start.height * factor,
+      start.centerX,
+      start.centerY
     );
   };
 
-  const handleScaleEnd = () => {
-    scaleRef.current = null;
+  const handleScaleEnd = (event) => {
+    if (
+      scaleRef.current &&
+      scaleRef.current.pointerId === event.pointerId
+    ) {
+      scaleRef.current = null;
+    }
   };
 
   // DIMENSION INPUTS
+
   const handleDimensionChange = (property, value) => {
     if (value === "") return;
 
@@ -199,6 +311,7 @@ function TransformPanel({ layer, onUpdateLayer, coordinateScale = 1 }) {
   };
 
   // OPACITY CONTROL
+
   const handleOpacityChange = (event) => {
     const percentage = clamp(
       event.target.value,
@@ -222,6 +335,7 @@ function TransformPanel({ layer, onUpdateLayer, coordinateScale = 1 }) {
     <section className="transform-dock">
 
       {/* OPACITY CONTROL */}
+
       <div
         className="transform-opacity-control"
         style={{
@@ -262,6 +376,7 @@ function TransformPanel({ layer, onUpdateLayer, coordinateScale = 1 }) {
       </div>
 
       {/* MODE TABS */}
+
       <div className="transform-mode-tabs">
         {modes.map((mode) => {
           const Icon = mode.icon;
@@ -281,6 +396,7 @@ function TransformPanel({ layer, onUpdateLayer, coordinateScale = 1 }) {
       </div>
 
       {/* MOVE */}
+
       {activeMode === "move" && (
         <div className="transform-mode-content move-content">
 
@@ -297,15 +413,25 @@ function TransformPanel({ layer, onUpdateLayer, coordinateScale = 1 }) {
             <span>Swipe in any direction</span>
           </div>
 
-          <div className="transform-side-values">
+          <div className="transform-side-values move-side-values">
+
             <label>
               X
+
               <input
                 type="number"
-                value={Math.round(Number(layer.x) || 0)}
-                onChange={(event) => {
-                  if (event.target.value !== "") {
-                    update("x", Number(event.target.value));
+                step="any"
+                inputMode="decimal"
+                value={xDraft}
+                onChange={(event) =>
+                  setXDraft(event.target.value)
+                }
+                onBlur={() =>
+                  commitPositionInput("x", xDraft)
+                }
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") {
+                    event.currentTarget.blur();
                   }
                 }}
               />
@@ -313,22 +439,32 @@ function TransformPanel({ layer, onUpdateLayer, coordinateScale = 1 }) {
 
             <label>
               Y
+
               <input
                 type="number"
-                value={Math.round(Number(layer.y) || 0)}
-                onChange={(event) => {
-                  if (event.target.value !== "") {
-                    update("y", Number(event.target.value));
+                step="any"
+                inputMode="decimal"
+                value={yDraft}
+                onChange={(event) =>
+                  setYDraft(event.target.value)
+                }
+                onBlur={() =>
+                  commitPositionInput("y", yDraft)
+                }
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") {
+                    event.currentTarget.blur();
                   }
                 }}
               />
             </label>
-          </div>
 
+          </div>
         </div>
       )}
 
       {/* ROTATE */}
+
       {activeMode === "rotate" && (
         <div className="transform-mode-content rotate-content">
 
@@ -345,7 +481,9 @@ function TransformPanel({ layer, onUpdateLayer, coordinateScale = 1 }) {
 
             <div
               className="rotation-dial-indicator"
-              style={{ transform: `rotate(${rotation}deg)` }}
+              style={{
+                transform: `rotate(${rotation}deg)`
+              }}
             >
               <div className="rotation-dial-knob" />
             </div>
@@ -356,6 +494,7 @@ function TransformPanel({ layer, onUpdateLayer, coordinateScale = 1 }) {
           </div>
 
           <div className="rotation-side-values">
+
             <label>
               Angle
 
@@ -381,12 +520,13 @@ function TransformPanel({ layer, onUpdateLayer, coordinateScale = 1 }) {
             >
               Reset
             </button>
-          </div>
 
+          </div>
         </div>
       )}
 
       {/* SCALE */}
+
       {activeMode === "scale" && (
         <div className="transform-mode-content scale-content">
 
@@ -432,7 +572,10 @@ function TransformPanel({ layer, onUpdateLayer, coordinateScale = 1 }) {
                 min="1"
                 value={Math.round(Number(layer.width) || 1)}
                 onChange={(event) =>
-                  handleDimensionChange("width", event.target.value)
+                  handleDimensionChange(
+                    "width",
+                    event.target.value
+                  )
                 }
               />
             </label>
@@ -445,7 +588,10 @@ function TransformPanel({ layer, onUpdateLayer, coordinateScale = 1 }) {
                 min="1"
                 value={Math.round(Number(layer.height) || 1)}
                 onChange={(event) =>
-                  handleDimensionChange("height", event.target.value)
+                  handleDimensionChange(
+                    "height",
+                    event.target.value
+                  )
                 }
               />
             </label>

@@ -1,26 +1,26 @@
 
 /* =========================================
-   EFFECT WING - ADJUSTMENTS
-   Clean responsive layout
+   EFFECT WING — ADJUSTMENTS
+   Refined responsive interface
 ========================================= */
 
 :root {
   --wing-green: #35d98a;
   --wing-green-dark: #1da96b;
-  --wing-green-soft: rgba(53, 217, 138, 0.14);
+  --wing-green-soft: rgba(53, 217, 138, 0.12);
 
-  --wing-bg: #080b09;
-  --wing-surface: #151b17;
-  --wing-surface-hover: #202a23;
+  --wing-bg: #080d12;
+  --wing-surface: #151e28;
+  --wing-surface-hover: #202d39;
 
-  --wing-text: #f1f5f2;
-  --wing-muted: #a0aaa3;
+  --wing-text: #f1f5f9;
+  --wing-muted: #94a3b8;
 
-  --wing-border: #29332c;
+  --wing-border: #293746;
 }
 
 /* =========================================
-   ADJUSTMENTS WORKSPACE
+   WORKSPACE
 ========================================= */
 
 .adjustments-workspace {
@@ -41,47 +41,48 @@
   box-sizing: border-box;
 }
 
+.adjustments-workspace *,
+.adjustments-workspace *::before,
+.adjustments-workspace *::after {
+  box-sizing: border-box;
+}
+
 /* =========================================
-   WORKSPACE HEADER
+   HEADER
 ========================================= */
 
 .adjustments-workspace-header {
   flex: 0 0 auto;
 
   width: 100%;
-  min-height: 48px;
+  min-height: 46px;
 
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 16px;
 
-  padding: 8px 18px;
+  padding: 7px 16px;
 
   color: var(--wing-text);
-  background: var(--wing-bg);
+  background: #101821;
 
-  border-bottom: 1px solid #202a23;
-
-  box-sizing: border-box;
+  border-bottom: 1px solid var(--wing-border);
 }
 
 .adjustments-workspace-header h2 {
   margin: 0;
-
-  font-size: 18px;
+  font-size: 16px;
   font-weight: 600;
-
-  color: var(--wing-text);
 }
 
 .adjustments-workspace-header button {
+  min-height: 34px;
+  padding: 6px 12px;
+
   display: flex;
   align-items: center;
   justify-content: center;
-
-  min-height: 34px;
-  padding: 7px 12px;
 
   border: 1px solid var(--wing-border);
   border-radius: 8px;
@@ -89,24 +90,18 @@
   background: var(--wing-surface);
   color: var(--wing-text);
 
-  font-size: 13px;
-
+  font-size: 12px;
   cursor: pointer;
-
-  transition:
-    color 0.2s ease,
-    background 0.2s ease,
-    border-color 0.2s ease;
+  transition: 0.2s ease;
 }
 
 .adjustments-workspace-header button:hover {
   color: var(--wing-green);
   border-color: var(--wing-green);
-  background: var(--wing-green-soft);
 }
 
 /* =========================================
-   IMAGE PREVIEW
+   PREVIEW
 ========================================= */
 
 .adjustments-preview {
@@ -114,22 +109,17 @@
 
   min-width: 0;
   min-height: 100px;
-
   width: 100%;
 
   display: flex;
   align-items: center;
   justify-content: center;
 
-  padding: 12px;
+  padding: 10px;
 
   overflow: hidden;
-  box-sizing: border-box;
-
-  background: var(--wing-bg);
+  background: #080d12;
 }
-
-/* Preserve project canvas ratio */
 
 .adjustments-preview .canvas-stage {
   position: relative;
@@ -140,18 +130,14 @@
   width: auto;
   height: auto;
 
-  aspect-ratio: var(--canvas-ratio);
+  aspect-ratio: var(--canvas-ratio, 9 / 16);
 
   max-width: 100%;
   max-height: 100%;
 
   margin: auto;
-
   line-height: 0;
-  transform-origin: center center;
 }
-
-/* Actual canvas */
 
 .adjustments-preview .editor-canvas {
   display: block;
@@ -178,32 +164,29 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
 
-  gap: 16px;
+  gap: 17px;
 
-  padding: 12px 16px 16px;
+  padding: 15px 18px 18px;
 
-  background: var(--wing-bg);
+  background: #101821;
+
+  border-top: 1px solid var(--wing-border);
 
   overflow: hidden;
-  box-sizing: border-box;
 }
 
 /* =========================================
-   SLIDER AREA
+   ACTIVE ADJUSTMENT
 ========================================= */
 
 .adjustment-slider-area {
-  width: min(85%, 650px);
+  width: min(90%, 620px);
   min-width: 0;
-
-  margin: 0 auto;
 
   display: flex;
   flex-direction: column;
-
-  gap: 12px;
+  gap: 13px;
 }
 
 .adjustment-value {
@@ -212,25 +195,95 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 12px;
 
   color: var(--wing-text);
+}
 
+.adjustment-value-info {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.adjustment-active-label {
   font-size: 14px;
-  font-weight: 500;
+  font-weight: 600;
+}
 
+.adjustment-active-value {
+  min-width: 42px;
+
+  color: var(--wing-green);
+
+  font-size: 16px;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
-/* Slider track */
+.adjustment-reset-btn {
+  min-height: 32px;
+  padding: 5px 10px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+
+  border: 1px solid var(--wing-border);
+  border-radius: 7px;
+
+  background: var(--wing-surface);
+  color: var(--wing-muted);
+
+  font-size: 11px;
+
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.adjustment-reset-btn:hover:not(:disabled) {
+  color: var(--wing-green);
+  border-color: var(--wing-green);
+  background: var(--wing-green-soft);
+}
+
+.adjustment-reset-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+/* =========================================
+   SLIDER
+========================================= */
+
+.adjustment-slider-container {
+  width: 100%;
+
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.adjustment-slider-limit {
+  flex: 0 0 auto;
+
+  color: var(--wing-muted);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
 
 .adjustment-slider {
+  flex: 1;
+  min-width: 0;
+
   display: block;
 
   width: 100%;
   height: 7px;
 
-  margin: 8px 0;
+  margin: 12px 0;
 
   appearance: none;
   -webkit-appearance: none;
@@ -238,7 +291,7 @@
   border: none;
   border-radius: 20px;
 
-  background: #29332c;
+  background: #344252;
 
   outline: none;
   cursor: pointer;
@@ -246,21 +299,19 @@
   touch-action: pan-y;
 }
 
-/* Chrome / Edge / Safari */
-
 .adjustment-slider::-webkit-slider-thumb {
   appearance: none;
   -webkit-appearance: none;
 
-  width: 22px;
-  height: 22px;
+  width: 23px;
+  height: 23px;
 
   border-radius: 50%;
 
   background: var(--wing-green);
   border: 4px solid #eafff2;
 
-  box-shadow: 0 0 10px rgba(53, 217, 138, 0.35);
+  box-shadow: 0 0 9px rgba(53, 217, 138, 0.3);
 
   cursor: grab;
 }
@@ -269,113 +320,163 @@
   cursor: grabbing;
 }
 
-/* Firefox */
-
 .adjustment-slider::-moz-range-thumb {
-  width: 14px;
-  height: 14px;
+  width: 15px;
+  height: 15px;
 
   border-radius: 50%;
 
   background: var(--wing-green);
   border: 4px solid #eafff2;
 
-  box-shadow: 0 0 10px rgba(53, 217, 138, 0.35);
+  box-shadow: 0 0 9px rgba(53, 217, 138, 0.3);
 
   cursor: grab;
 }
 
-/* Keyboard accessibility */
-
 .adjustment-slider:focus-visible {
   outline: 2px solid var(--wing-green);
-  outline-offset: 6px;
+  outline-offset: 7px;
+}
+
+/* Small visual center indicator */
+
+.adjustment-slider-center {
+  width: 100%;
+  height: 5px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  position: relative;
+
+  color: var(--wing-muted);
+  font-size: 9px;
+}
+
+.adjustment-slider-center span:first-child,
+.adjustment-slider-center span:last-child {
+  flex: 1;
+  height: 1px;
+  background: #263442;
+}
+
+.adjustment-slider-center span:nth-child(2) {
+  padding: 0 8px;
 }
 
 /* =========================================
-   ADJUSTMENT OPTIONS
+   ADJUSTMENT SELECTOR
 ========================================= */
 
 .adjustment-options {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-
-  gap: 14px;
-
-  width: 100%;
+  width: min(100%, 650px);
   min-width: 0;
 
-  overflow-x: auto;
-  overflow-y: hidden;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
 
-  padding: 4px 2px 8px;
+  gap: 9px;
 
-  scrollbar-width: none;
-  -webkit-overflow-scrolling: touch;
+  padding: 2px 1px 5px;
 }
-
-.adjustment-options::-webkit-scrollbar {
-  display: none;
-}
-
-/* Individual tile */
 
 .adjustment-option {
-  flex: 0 0 115px;
+  position: relative;
 
-  height: 105px;
+  min-width: 0;
+  min-height: 76px;
 
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
 
-  gap: 12px;
+  gap: 7px;
 
-  border: 1px solid var(--wing-border);
-  border-radius: 14px;
+  padding: 9px 5px;
 
-  background: var(--wing-surface);
+  border: 1px solid transparent;
+  border-radius: 11px;
+
+  background: #192430;
   color: var(--wing-muted);
 
-  font-size: 13px;
+  font-family: inherit;
+  font-size: 11px;
 
   cursor: pointer;
 
   transition:
     background 0.2s ease,
     color 0.2s ease,
-    border-color 0.2s ease,
-    transform 0.2s ease;
-
-  box-sizing: border-box;
+    border-color 0.2s ease;
 }
 
-.adjustment-option svg {
-  color: var(--wing-green);
-  flex-shrink: 0;
+.adjustment-option-icon {
+  width: 34px;
+  height: 34px;
+
+  display: grid;
+  place-items: center;
+
+  border-radius: 9px;
+
+  background: #253443;
+  color: #a9bac8;
+
+  transition: 0.2s ease;
+}
+
+.adjustment-option-label {
+  max-width: 100%;
+
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .adjustment-option:hover {
   background: var(--wing-surface-hover);
-  border-color: var(--wing-green-dark);
   color: var(--wing-text);
 }
 
-/* Selected tile */
-
 .adjustment-option.active {
+  border-color: rgba(53, 217, 138, 0.55);
   background: var(--wing-green-soft);
-  border-color: var(--wing-green);
   color: var(--wing-green);
+}
+
+.adjustment-option.active .adjustment-option-icon {
+  background: rgba(53, 217, 138, 0.17);
+  color: var(--wing-green);
+}
+
+.adjustment-option-indicator {
+  position: absolute;
+
+  top: 7px;
+  right: 7px;
+
+  width: 6px;
+  height: 6px;
+
+  border-radius: 50%;
+  background: transparent;
+}
+
+.adjustment-option-indicator.has-value {
+  background: var(--wing-green);
+  box-shadow: 0 0 6px rgba(53, 217, 138, 0.5);
 }
 
 .adjustment-option:active {
   transform: scale(0.97);
 }
 
-.adjustment-option:focus-visible {
+.adjustment-option:focus-visible,
+.adjustment-reset-btn:focus-visible {
   outline: 2px solid var(--wing-green);
   outline-offset: 3px;
 }
@@ -385,28 +486,25 @@
 ========================================= */
 
 @media (min-width: 601px) and (max-width: 1000px) {
-
   .adjustments-preview {
     padding: 10px;
   }
 
   .adjustments-panel {
     gap: 14px;
-    padding: 10px 14px 14px;
+    padding: 12px 16px 15px;
   }
 
   .adjustment-slider-area {
-    width: min(90%, 650px);
+    width: min(92%, 650px);
   }
 
   .adjustment-options {
-    justify-content: flex-start;
-    gap: 11px;
+    gap: 12px;
   }
 
   .adjustment-option {
-    flex-basis: 105px;
-    height: 96px;
+    min-height: 82px;
   }
 }
 
@@ -415,20 +513,19 @@
 ========================================= */
 
 @media (max-width: 600px) {
-
   .adjustments-workspace-header {
-    min-height: 44px;
-    padding: 6px 12px;
-    gap: 12px;
+    min-height: 43px;
+    padding: 5px 11px;
+    gap: 10px;
   }
 
   .adjustments-workspace-header h2 {
-    font-size: 16px;
+    font-size: 15px;
   }
 
   .adjustments-workspace-header button {
-    min-height: 34px;
-    padding: 6px 10px;
+    min-height: 32px;
+    padding: 5px 9px;
   }
 
   .adjustments-preview {
@@ -436,70 +533,78 @@
     padding: 6px;
   }
 
-  .adjustments-preview .canvas-stage {
-    max-width: 100%;
-    max-height: 100%;
-  }
-
   .adjustments-panel {
-    gap: 12px;
-    padding: 8px 10px 12px;
+    gap: 13px;
+    padding: 12px 10px 13px;
   }
 
   .adjustment-slider-area {
-    width: 94%;
-    gap: 10px;
+    width: 100%;
+    gap: 11px;
   }
 
-  .adjustment-value {
+  .adjustment-active-label {
     font-size: 13px;
   }
 
+  .adjustment-active-value {
+    font-size: 15px;
+  }
+
+  .adjustment-slider-container {
+    gap: 8px;
+  }
+
+  .adjustment-slider {
+    height: 8px;
+  }
+
   .adjustment-options {
-    justify-content: flex-start;
-    gap: 10px;
-    padding: 3px 2px 7px;
+    gap: 6px;
   }
 
   .adjustment-option {
-    flex: 0 0 96px;
-    height: 88px;
-
-    gap: 9px;
-
-    font-size: 12px;
-    border-radius: 12px;
+    min-height: 69px;
+    padding: 7px 3px;
+    gap: 6px;
+    border-radius: 9px;
+    font-size: 10px;
   }
 
-  .adjustment-option svg {
-    width: 24px;
-    height: 24px;
+  .adjustment-option-icon {
+    width: 30px;
+    height: 30px;
+  }
+
+  .adjustment-option-icon svg {
+    width: 20px;
+    height: 20px;
   }
 }
 
 /* =========================================
-   SMALL MOBILE
+   SMALL PHONES
 ========================================= */
 
 @media (max-width: 360px) {
-
-  .adjustments-workspace-header {
-    padding: 6px 9px;
-  }
-
   .adjustments-panel {
-    gap: 10px;
-    padding: 7px 8px 10px;
+    padding-left: 7px;
+    padding-right: 7px;
+    gap: 11px;
   }
 
-  .adjustment-slider-area {
-    width: 96%;
+  .adjustment-options {
+    gap: 4px;
   }
 
   .adjustment-option {
-    flex-basis: 88px;
-    height: 82px;
-    font-size: 11px;
+    min-height: 65px;
+    font-size: 9px;
+  }
+
+  .adjustment-option-icon {
+    width: 27px;
+    height: 27px;
   }
 }
 
@@ -508,7 +613,6 @@
 ========================================= */
 
 @media (max-height: 600px) {
-
   .adjustments-workspace-header {
     min-height: 40px;
   }
@@ -519,27 +623,47 @@
 
   .adjustments-panel {
     gap: 8px;
-    padding-top: 6px;
-    padding-bottom: 8px;
+    padding-top: 8px;
+    padding-bottom: 9px;
   }
 
   .adjustment-slider-area {
-    gap: 8px;
+    gap: 7px;
   }
 
   .adjustment-option {
-    height: 76px;
+    min-height: 58px;
+    gap: 4px;
+  }
+
+  .adjustment-option-icon {
+    width: 25px;
+    height: 25px;
   }
 }
 
 /* =========================================
-   REDUCED MOTION
+   TOUCH + REDUCED MOTION
 ========================================= */
 
-@media (prefers-reduced-motion: reduce) {
+.adjustments-workspace button {
+  -webkit-tap-highlight-color: transparent;
+}
 
+@media (hover: none) {
+  .adjustment-option:hover {
+    background: #192430;
+  }
+
+  .adjustment-option.active {
+    background: var(--wing-green-soft);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
   .adjustment-option,
-  .adjustments-workspace-header button {
+  .adjustment-option-icon,
+  .adjustment-reset-btn {
     transition: none;
   }
 }
