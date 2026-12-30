@@ -117,6 +117,7 @@ const [sourceReady, setSourceReady] = useState(false);
     ) ? ratio : null;
   };
 
+
 useEffect(() => {
   if (!layer?.src) return;
 
@@ -147,21 +148,25 @@ useEffect(() => {
 
       const adjustments =
         layer.adjustments &&
-        typeof layer.adjustments === "object"
+        typeof layer.adjustments === "object" &&
+        !Array.isArray(layer.adjustments)
           ? layer.adjustments
           : {};
 
+      // Render a lightweight preview only.
+      // The original layer is never modified here.
       const processedImage = renderLayerWithEffects(
         image,
         effects,
         adjustments,
         {
-          preview: false
+          preview: true,
+          maxDimension: 560
         }
       );
 
       if (!processedImage) {
-        throw new Error("Unable to process the image for cropping.");
+        throw new Error("Unable to process the crop preview.");
       }
 
       if (cancelled) return;
@@ -177,7 +182,10 @@ useEffect(() => {
       console.error("Crop source processing failed:", error);
 
       if (!cancelled) {
-        alert(error.message || "Unable to prepare the crop preview.");
+        alert(
+          error.message ||
+          "Unable to prepare the crop preview."
+        );
       }
     }
   };
@@ -192,6 +200,7 @@ useEffect(() => {
   layer?.effects,
   layer?.adjustments
 ]);
+
 
 useEffect(() => {
   const canvas = previewCanvasRef.current;
@@ -429,27 +438,63 @@ if (ratio) {
   };
 
  
+
 const applyCrop = async () => {
   if (!layer?.src || processing) return;
 
   setProcessing(true);
 
   try {
-    const image = new Image();
+    const originalImage = new Image();
 
     await new Promise((resolve, reject) => {
-      image.onload = resolve;
-      image.onerror = () => reject(
-        new Error("Unable to load image.")
-      );
-      image.src = layer.src;
+      originalImage.onload = resolve;
+      originalImage.onerror = () =>
+        reject(new Error("Unable to load image."));
+
+      originalImage.src = layer.src;
     });
 
-    if (!image.naturalWidth || !image.naturalHeight) {
+    if (
+      !originalImage.naturalWidth ||
+      !originalImage.naturalHeight
+    ) {
       throw new Error("Invalid source image dimensions.");
     }
 
-    // Keep crop coordinates inside the source image.
+    const effects = Array.isArray(layer.effects)
+      ? layer.effects
+      : [];
+
+    const adjustments =
+      layer.adjustments &&
+      typeof layer.adjustments === "object" &&
+      !Array.isArray(layer.adjustments)
+        ? layer.adjustments
+        : {};
+
+    // Process at full resolution only when Apply is pressed.
+    const processedImage = renderLayerWithEffects(
+      originalImage,
+      effects,
+      adjustments,
+      {
+        preview: false
+      }
+    );
+
+    if (
+      !processedImage ||
+      !processedImage.width ||
+      !processedImage.height
+    ) {
+      throw new Error("Unable to process the original image.");
+    }
+
+    const sourceImageWidth = processedImage.width;
+    const sourceImageHeight = processedImage.height;
+
+    // Keep crop coordinates inside the processed image.
     const cropX = Math.max(0, Math.min(1, crop.x));
     const cropY = Math.max(0, Math.min(1, crop.y));
 
@@ -464,28 +509,28 @@ const applyCrop = async () => {
     );
 
     const sourceX = Math.min(
-      image.naturalWidth - 1,
-      Math.round(cropX * image.naturalWidth)
+      sourceImageWidth - 1,
+      Math.round(cropX * sourceImageWidth)
     );
 
     const sourceY = Math.min(
-      image.naturalHeight - 1,
-      Math.round(cropY * image.naturalHeight)
+      sourceImageHeight - 1,
+      Math.round(cropY * sourceImageHeight)
     );
 
     const sourceWidth = Math.max(
       1,
       Math.min(
-        image.naturalWidth - sourceX,
-        Math.round(cropRight * image.naturalWidth) - sourceX
+        sourceImageWidth - sourceX,
+        Math.round(cropRight * sourceImageWidth) - sourceX
       )
     );
 
     const sourceHeight = Math.max(
       1,
       Math.min(
-        image.naturalHeight - sourceY,
-        Math.round(cropBottom * image.naturalHeight) - sourceY
+        sourceImageHeight - sourceY,
+        Math.round(cropBottom * sourceImageHeight) - sourceY
       )
     );
 
@@ -515,6 +560,7 @@ const applyCrop = async () => {
     }
 
     const canvas = document.createElement("canvas");
+
     canvas.width = outputWidth;
     canvas.height = outputHeight;
 
@@ -525,7 +571,7 @@ const applyCrop = async () => {
     }
 
     context.drawImage(
-      image,
+      processedImage,
       sourceX,
       sourceY,
       sourceWidth,
@@ -547,20 +593,25 @@ const applyCrop = async () => {
       naturalWidth: outputWidth,
       naturalHeight: outputHeight,
       cropRect: {
-        x: sourceX / image.naturalWidth,
-        y: sourceY / image.naturalHeight,
-        width: sourceWidth / image.naturalWidth,
-        height: sourceHeight / image.naturalHeight
+        x: sourceX / sourceImageWidth,
+        y: sourceY / sourceImageHeight,
+        width: sourceWidth / sourceImageWidth,
+        height: sourceHeight / sourceImageHeight
       }
     });
 
   } catch (error) {
     console.error("Crop failed:", error);
-    alert(error.message || "Unable to crop this image.");
+
+    alert(
+      error.message ||
+      "Unable to crop this image."
+    );
   } finally {
     setProcessing(false);
   }
 };
+
 
 
   if (!layer?.src) {

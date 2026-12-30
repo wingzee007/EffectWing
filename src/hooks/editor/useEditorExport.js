@@ -1,6 +1,149 @@
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { renderLayerWithEffects } from "../../utils/effectsRenderer";
+
+const MAX_EXPORT_PIXELS = 25_000_000;
+const MAX_EXPORT_DIMENSION = 16384;
+
+const clamp = (value, min, max) =>
+  Math.max(min, Math.min(max, value));
+
+// ========================================
+// IMAGE LOADING
+// ========================================
+
+const loadImage = (src, imageCache) => {
+  if (!src || typeof src !== "string") {
+    return Promise.resolve(null);
+  }
+
+  let image = imageCache.get(src);
+
+  if (image?.complete) {
+    if (image.naturalWidth > 0) {
+      return Promise.resolve(image);
+    }
+
+    imageCache.delete(src);
+    image = null;
+  }
+
+  if (!image) {
+    image = new Image();
+    imageCache.set(src, image);
+  }
+
+  return new Promise((resolve) => {
+    let settled = false;
+
+    const finish = (success) => {
+      if (settled) return;
+
+      settled = true;
+
+      image.removeEventListener("load", handleLoad);
+      image.removeEventListener("error", handleError);
+
+      if (success && image.naturalWidth > 0) {
+        resolve(image);
+      } else {
+        if (imageCache.get(src) === image) {
+          imageCache.delete(src);
+        }
+
+        resolve(null);
+      }
+    };
+
+    const handleLoad = () => finish(true);
+    const handleError = () => finish(false);
+
+    image.addEventListener("load", handleLoad);
+    image.addEventListener("error", handleError);
+
+    // Handle an image that completed between the initial
+    // cache check and listener registration.
+    if (image.complete) {
+      finish(image.naturalWidth > 0);
+      return;
+    }
+
+    if (!image.src) {
+      image.src = src;
+    }
+  });
+};
+
+// ========================================
+// CACHE KEY
+// ========================================
+
+const createCacheKey = (value) => {
+  try {
+    return JSON.stringify(value ?? {});
+  } catch {
+    // Do not allow malformed cache data to break export.
+    return null;
+  }
+};
+
+// ========================================
+// TEXT HELPERS
+// ========================================
+
+const measureText = (
+  context,
+  text,
+  letterSpacing,
+  measureTextWithSpacing
+) => {
+  if (typeof measureTextWithSpacing === "function") {
+    return measureTextWithSpacing(
+      context,
+      text,
+      letterSpacing
+    );
+  }
+
+  return context.measureText(text).width;
+};
+
+const drawText = (
+  context,
+  method,
+  text,
+  x,
+  y,
+  maxWidth,
+  letterSpacing,
+  textAlign,
+  drawTextWithSpacing
+) => {
+  if (typeof drawTextWithSpacing === "function") {
+    drawTextWithSpacing(
+      context,
+      method,
+      text,
+      x,
+      y,
+      maxWidth,
+      letterSpacing,
+      textAlign
+    );
+
+    return;
+  }
+
+  if (method === "strokeText") {
+    context.strokeText(text, x, y, maxWidth);
+  } else {
+    context.fillText(text, x, y, maxWidth);
+  }
+};
+
+// ========================================
+// MAIN HOOK
+// ========================================
 
 export default function useEditorExport({
   project,
@@ -17,18 +160,38 @@ export default function useEditorExport({
 }) {
   const [isExporting, setIsExporting] = useState(false);
 
-  const handleExport = async () => {
-    if (isExporting) return;
+  const exportLockRef = useRef(false);
 
+  // ========================================
+  // EXPORT
+  // ========================================
+
+  const handleExport = async () => {
+    if (exportLockRef.current) return;
+
+    exportLockRef.current = true;
     setIsExporting(true);
 
     let outputCanvas = null;
     let downloadUrl = null;
 
     try {
-      outputCanvas = document.createElement("canvas");
+      // ========================================
+      // VALIDATE INPUTS
+      // ========================================
 
+      const sourceWidth = Number(canvasWidth);
+      const sourceHeight = Number(canvasHeight);
       const safeExportScale = Number(exportScale);
+
+      if (
+        !Number.isFinite(sourceWidth) ||
+        !Number.isFinite(sourceHeight) ||
+        sourceWidth <= 0 ||
+        sourceHeight <= 0
+      ) {
+        throw new Error("Invalid canvas dimensions.");
+      }
 
       if (
         !Number.isFinite(safeExportScale) ||
@@ -37,25 +200,37 @@ export default function useEditorExport({
         throw new Error("Invalid export scale.");
       }
 
-      const outputWidth = Math.round(canvasWidth * safeExportScale);
-      const outputHeight = Math.round(canvasHeight * safeExportScale);
+      if (!Array.isArray(layers)) {
+        throw new Error("Invalid project layers.");
+      }
 
-      const maxExportPixels = 25_000_000;
-      const maxExportDimension = 16384;
+      const outputWidth = Math.round(
+        sourceWidth * safeExportScale
+      );
+
+      const outputHeight = Math.round(
+        sourceHeight * safeExportScale
+      );
 
       if (
-        !Number.isFinite(outputWidth) ||
-        !Number.isFinite(outputHeight) ||
+        !Number.isSafeInteger(outputWidth) ||
+        !Number.isSafeInteger(outputHeight) ||
         outputWidth <= 0 ||
         outputHeight <= 0 ||
-        outputWidth > maxExportDimension ||
-        outputHeight > maxExportDimension ||
-        outputWidth * outputHeight > maxExportPixels
+        outputWidth > MAX_EXPORT_DIMENSION ||
+        outputHeight > MAX_EXPORT_DIMENSION ||
+        outputWidth * outputHeight > MAX_EXPORT_PIXELS
       ) {
         throw new Error(
           "Export resolution is too large. Please choose a lower resolution."
         );
       }
+
+      // ========================================
+      // CREATE OUTPUT CANVAS
+      // ========================================
+
+      outputCanvas = document.createElement("canvas");
 
       outputCanvas.width = outputWidth;
       outputCanvas.height = outputHeight;
@@ -66,12 +241,18 @@ export default function useEditorExport({
         throw new Error("Unable to create export canvas.");
       }
 
-      context.scale(safeExportScale, safeExportScale);
+      context.scale(
+        outputWidth / sourceWidth,
+        outputHeight / sourceHeight
+      );
+
+      const format =
+        exportFormat === "jpeg" ? "jpeg" : "png";
 
       const projectBackground = project?.background;
 
       if (
-        exportFormat === "jpeg" ||
+        format === "jpeg" ||
         projectBackground !== "transparent"
       ) {
         context.fillStyle =
@@ -79,12 +260,48 @@ export default function useEditorExport({
             ? "#ffffff"
             : projectBackground || "#ffffff";
 
-        context.fillRect(0, 0, canvasWidth, canvasHeight);
+        context.fillRect(
+          0,
+          0,
+          sourceWidth,
+          sourceHeight
+        );
       }
 
-      // Draw all visible layers
+      // ========================================
+      // VALIDATE CACHES
+      // ========================================
+
+      const imageCache = imageCacheRef?.current;
+      const processedCache =
+        processedImageCacheRef?.current;
+
+      if (
+        !imageCache ||
+        typeof imageCache.get !== "function" ||
+        typeof imageCache.set !== "function" ||
+        typeof imageCache.delete !== "function" ||
+        !processedCache ||
+        typeof processedCache.get !== "function" ||
+        typeof processedCache.set !== "function"
+      ) {
+        throw new Error(
+          "Export image cache is unavailable."
+        );
+      }
+
+      // ========================================
+      // EXPORT LAYERS
+      // ========================================
+
       for (const layer of layers) {
-        if (!layer.visible) continue;
+        if (
+          !layer ||
+          typeof layer !== "object" ||
+          !layer.visible
+        ) {
+          continue;
+        }
 
         context.save();
 
@@ -92,7 +309,7 @@ export default function useEditorExport({
           const opacity = Number(layer.opacity ?? 1);
 
           context.globalAlpha = Number.isFinite(opacity)
-            ? Math.max(0, Math.min(1, opacity))
+            ? clamp(opacity, 0, 1)
             : 1;
 
           const layerX = Number(layer.x);
@@ -101,13 +318,20 @@ export default function useEditorExport({
           const layerHeight = Number(layer.height);
 
           if (
-            ![layerX, layerY, layerWidth, layerHeight].every(
-              Number.isFinite
-            ) ||
+            ![
+              layerX,
+              layerY,
+              layerWidth,
+              layerHeight
+            ].every(Number.isFinite) ||
             layerWidth <= 0 ||
             layerHeight <= 0
           ) {
-            console.warn("Skipping invalid export layer:", layer.name);
+            console.warn(
+              "Skipping invalid export layer:",
+              layer.name
+            );
+
             continue;
           }
 
@@ -116,8 +340,12 @@ export default function useEditorExport({
 
           context.translate(centerX, centerY);
 
+          const rotation = Number(layer.rotation);
+
           context.rotate(
-            (Number(layer.rotation) || 0) * Math.PI / 180
+            (Number.isFinite(rotation) ? rotation : 0) *
+              Math.PI /
+              180
           );
 
           context.scale(
@@ -125,19 +353,33 @@ export default function useEditorExport({
             layer.flipY ? -1 : 1
           );
 
-          // TEXT LAYER EXPORT
+          // ========================================
+          // TEXT LAYER
+          // ========================================
+
           if (layer.type === "text") {
-            const fontSize = Number(layer.fontSize) || 100;
+            const requestedFontSize = Number(layer.fontSize);
+
+            const fontSize =
+              Number.isFinite(requestedFontSize) &&
+              requestedFontSize > 0
+                ? requestedFontSize
+                : 100;
 
             const fontStyle = layer.italic ? "italic " : "";
             const fontWeight = layer.bold ? "bold " : "";
 
-            context.font = `${fontStyle}${fontWeight}${fontSize}px ${layer.fontFamily || "Arial"}`;
+            context.font =
+              `${fontStyle}${fontWeight}${fontSize}px ` +
+              `${layer.fontFamily || "Arial"}`;
+
             context.fillStyle = layer.color || "#ffffff";
 
-            const textAlign = ["left", "center", "right"].includes(
-              layer.textAlign
-            )
+            const textAlign = [
+              "left",
+              "center",
+              "right"
+            ].includes(layer.textAlign)
               ? layer.textAlign
               : "center";
 
@@ -149,7 +391,8 @@ export default function useEditorExport({
             const lineSpacing = Number(layer.lineSpacing);
 
             const safeLineSpacing =
-              Number.isFinite(lineSpacing) && lineSpacing > 0
+              Number.isFinite(lineSpacing) &&
+              lineSpacing > 0
                 ? lineSpacing
                 : 1.2;
 
@@ -157,7 +400,15 @@ export default function useEditorExport({
             const totalHeight = lines.length * lineHeight;
             const startY = -totalHeight / 2;
 
-            const letterSpacing = Number(layer.letterSpacing) || 0;
+            const requestedLetterSpacing = Number(
+              layer.letterSpacing
+            );
+
+            const letterSpacing = Number.isFinite(
+              requestedLetterSpacing
+            )
+              ? requestedLetterSpacing
+              : 0;
 
             const textX =
               textAlign === "left"
@@ -170,16 +421,23 @@ export default function useEditorExport({
             if (layer.backgroundEnabled && lines.length > 0) {
               const padding = 16;
 
-              const maxTextWidth = Math.max(
-                0,
-                ...lines.map((line) =>
-                  measureTextWithSpacing(
-                    context,
-                    line,
-                    letterSpacing
-                  )
-                )
-              );
+              let maxTextWidth = 0;
+
+              for (const line of lines) {
+                const measuredWidth = measureText(
+                  context,
+                  line,
+                  letterSpacing,
+                  measureTextWithSpacing
+                );
+
+                if (Number.isFinite(measuredWidth)) {
+                  maxTextWidth = Math.max(
+                    maxTextWidth,
+                    measuredWidth
+                  );
+                }
+              }
 
               const backgroundX =
                 textAlign === "left"
@@ -197,15 +455,12 @@ export default function useEditorExport({
                 layer.backgroundRadius ?? 12
               );
 
-              const radius = Math.max(
+              const radius = clamp(
+                Number.isFinite(requestedRadius)
+                  ? requestedRadius
+                  : 12,
                 0,
-                Math.min(
-                  Number.isFinite(requestedRadius)
-                    ? requestedRadius
-                    : 12,
-                  rectWidth / 2,
-                  rectHeight / 2
-                )
+                Math.min(rectWidth / 2, rectHeight / 2)
               );
 
               context.save();
@@ -214,11 +469,14 @@ export default function useEditorExport({
                 layer.backgroundOpacity ?? 1
               );
 
-              context.globalAlpha *= Number.isFinite(backgroundOpacity)
-                ? Math.max(0, Math.min(1, backgroundOpacity))
-                : 1;
+              context.globalAlpha *=
+                Number.isFinite(backgroundOpacity)
+                  ? clamp(backgroundOpacity, 0, 1)
+                  : 1;
 
-              context.fillStyle = layer.backgroundColor || "#000000";
+              context.fillStyle =
+                layer.backgroundColor || "#000000";
+
               context.beginPath();
 
               if (typeof context.roundRect === "function") {
@@ -230,45 +488,50 @@ export default function useEditorExport({
                   radius
                 );
               } else {
-                const r = radius;
+                context.moveTo(rectX + radius, rectY);
 
-                context.moveTo(rectX + r, rectY);
-                context.lineTo(rectX + rectWidth - r, rectY);
+                context.lineTo(
+                  rectX + rectWidth - radius,
+                  rectY
+                );
 
                 context.quadraticCurveTo(
                   rectX + rectWidth,
                   rectY,
                   rectX + rectWidth,
-                  rectY + r
+                  rectY + radius
                 );
 
                 context.lineTo(
                   rectX + rectWidth,
-                  rectY + rectHeight - r
+                  rectY + rectHeight - radius
                 );
 
                 context.quadraticCurveTo(
                   rectX + rectWidth,
                   rectY + rectHeight,
-                  rectX + rectWidth - r,
+                  rectX + rectWidth - radius,
                   rectY + rectHeight
                 );
 
-                context.lineTo(rectX + r, rectY + rectHeight);
+                context.lineTo(
+                  rectX + radius,
+                  rectY + rectHeight
+                );
 
                 context.quadraticCurveTo(
                   rectX,
                   rectY + rectHeight,
                   rectX,
-                  rectY + rectHeight - r
+                  rectY + rectHeight - radius
                 );
 
-                context.lineTo(rectX, rectY + r);
+                context.lineTo(rectX, rectY + radius);
 
                 context.quadraticCurveTo(
                   rectX,
                   rectY,
-                  rectX + r,
+                  rectX + radius,
                   rectY
                 );
               }
@@ -279,24 +542,35 @@ export default function useEditorExport({
             }
 
             // TEXT OUTLINE AND SHADOW
-            lines.forEach((line, index) => {
+            for (let index = 0; index < lines.length; index++) {
+              const line = lines[index];
+
               const lineY =
-                startY + index * lineHeight + lineHeight / 2;
+                startY +
+                index * lineHeight +
+                lineHeight / 2;
 
               context.shadowColor = "transparent";
               context.shadowBlur = 0;
               context.shadowOffsetX = 0;
               context.shadowOffsetY = 0;
 
+              const outlineWidth = Number(
+                layer.outlineWidth ?? 4
+              );
+
               if (
                 layer.outlineEnabled &&
-                Number(layer.outlineWidth ?? 4) > 0
+                Number.isFinite(outlineWidth) &&
+                outlineWidth > 0
               ) {
-                context.strokeStyle = layer.outlineColor || "#000000";
-                context.lineWidth = Number(layer.outlineWidth) || 4;
+                context.strokeStyle =
+                  layer.outlineColor || "#000000";
+
+                context.lineWidth = outlineWidth;
                 context.lineJoin = "round";
 
-                drawTextWithSpacing(
+                drawText(
                   context,
                   "strokeText",
                   line,
@@ -304,18 +578,32 @@ export default function useEditorExport({
                   lineY,
                   layerWidth,
                   letterSpacing,
-                  textAlign
+                  textAlign,
+                  drawTextWithSpacing
                 );
               }
 
               if (layer.shadowEnabled) {
-                context.shadowColor = layer.shadowColor || "#000000";
-                context.shadowBlur = Number(layer.shadowBlur ?? 12);
-                context.shadowOffsetX = Number(layer.shadowOffsetX ?? 4);
-                context.shadowOffsetY = Number(layer.shadowOffsetY ?? 4);
+                const shadowBlur = Number(layer.shadowBlur);
+                const shadowX = Number(layer.shadowOffsetX);
+                const shadowY = Number(layer.shadowOffsetY);
+
+                context.shadowColor =
+                  layer.shadowColor || "#000000";
+
+                context.shadowBlur =
+                  Number.isFinite(shadowBlur)
+                    ? Math.max(0, shadowBlur)
+                    : 12;
+
+                context.shadowOffsetX =
+                  Number.isFinite(shadowX) ? shadowX : 4;
+
+                context.shadowOffsetY =
+                  Number.isFinite(shadowY) ? shadowY : 4;
               }
 
-              drawTextWithSpacing(
+              drawText(
                 context,
                 "fillText",
                 line,
@@ -323,41 +611,38 @@ export default function useEditorExport({
                 lineY,
                 layerWidth,
                 letterSpacing,
-                textAlign
+                textAlign,
+                drawTextWithSpacing
               );
 
               context.shadowColor = "transparent";
               context.shadowBlur = 0;
               context.shadowOffsetX = 0;
               context.shadowOffsetY = 0;
-            });
+            }
 
             continue;
           }
 
-          // IMAGE LAYER EXPORT
-          if (!layer.src) continue;
+          // ========================================
+          // IMAGE LAYER
+          // ========================================
 
-          let image = imageCacheRef.current.get(layer.src);
-
-          if (!image) {
-            image = new Image();
-            imageCacheRef.current.set(layer.src, image);
-
-            await new Promise((resolve) => {
-              image.addEventListener("load", resolve, { once: true });
-              image.addEventListener("error", resolve, { once: true });
-              image.src = layer.src;
-            });
-          } else if (!image.complete) {
-            await new Promise((resolve) => {
-              image.addEventListener("load", resolve, { once: true });
-              image.addEventListener("error", resolve, { once: true });
-            });
+          if (typeof layer.src !== "string" || !layer.src) {
+            continue;
           }
 
-          if (!image.naturalWidth || !image.naturalHeight) {
-            console.warn("Skipping invalid export image:", layer.name);
+          const image = await loadImage(
+            layer.src,
+            imageCache
+          );
+
+          if (!image) {
+            console.warn(
+              "Skipping invalid export image:",
+              layer.name
+            );
+
             continue;
           }
 
@@ -367,19 +652,22 @@ export default function useEditorExport({
 
           const adjustments =
             layer.adjustments &&
-            typeof layer.adjustments === "object"
+            typeof layer.adjustments === "object" &&
+            !Array.isArray(layer.adjustments)
               ? layer.adjustments
               : {};
 
-          const effectsKey = JSON.stringify(effects);
-          const adjustmentsKey = JSON.stringify(adjustments);
+          const effectsKey = createCacheKey(effects);
+          const adjustmentsKey = createCacheKey(adjustments);
 
-          const cached = processedImageCacheRef.current.get(layer.id);
+          const cached = processedCache.get(layer.id);
 
-          let processedImage;
+          let processedImage = null;
 
-          // Reuse only a cache entry explicitly marked as full resolution.
+          // Reuse matching full-resolution results.
           if (
+            effectsKey !== null &&
+            adjustmentsKey !== null &&
             cached?.processedImage &&
             cached.src === layer.src &&
             cached.effectsKey === effectsKey &&
@@ -389,7 +677,7 @@ export default function useEditorExport({
             processedImage = cached.processedImage;
           } else {
             try {
-              const renderedImage = renderLayerWithEffects(
+              processedImage = renderLayerWithEffects(
                 image,
                 effects,
                 adjustments,
@@ -398,18 +686,20 @@ export default function useEditorExport({
                 }
               );
 
-              if (renderedImage) {
-                processedImage = renderedImage;
-
-                processedImageCacheRef.current.set(layer.id, {
+              if (!processedImage) {
+                processedImage = image;
+              } else if (
+                effectsKey !== null &&
+                adjustmentsKey !== null &&
+                layer.id != null
+              ) {
+                processedCache.set(layer.id, {
                   src: layer.src,
                   effectsKey,
                   adjustmentsKey,
                   processedImage,
                   preview: false
                 });
-              } else {
-                processedImage = image;
               }
             } catch (error) {
               console.error(
@@ -432,11 +722,16 @@ export default function useEditorExport({
             processedImage?.height ||
             0;
 
-          if (!processedImage || !processedWidth || !processedHeight) {
+          if (
+            !processedImage ||
+            !processedWidth ||
+            !processedHeight
+          ) {
             console.warn(
               "Skipping invalid processed image:",
               layer.name
             );
+
             continue;
           }
 
@@ -452,16 +747,20 @@ export default function useEditorExport({
         }
       }
 
-      // Convert canvas to image blob
+      // ========================================
+      // ENCODE IMAGE
+      // ========================================
+
       const mimeType =
-        exportFormat === "jpeg"
+        format === "jpeg"
           ? "image/jpeg"
           : "image/png";
 
-      const safeQuality = Math.max(
-        0,
-        Math.min(1, Number(exportQuality) || 0.92)
-      );
+      const requestedQuality = Number(exportQuality);
+
+      const safeQuality = Number.isFinite(requestedQuality)
+        ? clamp(requestedQuality, 0, 1)
+        : 0.92;
 
       const blob = await new Promise((resolve, reject) => {
         outputCanvas.toBlob(
@@ -469,31 +768,37 @@ export default function useEditorExport({
             if (result) {
               resolve(result);
             } else {
-              reject(new Error("Image encoding failed."));
+              reject(
+                new Error("Image encoding failed.")
+              );
             }
           },
           mimeType,
-          exportFormat === "jpeg" ? safeQuality : undefined
+          format === "jpeg" ? safeQuality : undefined
         );
       });
 
-      // Download exported image
+      // ========================================
+      // DOWNLOAD
+      // ========================================
+
       downloadUrl = URL.createObjectURL(blob);
 
       const link = document.createElement("a");
 
-      const safeName = (
+      const safeName = String(
         project?.name || "EffectWing"
       ).replace(/[\\/:*?"<>|]/g, "_");
 
-      link.download = `${safeName}.${exportFormat === "jpeg" ? "jpg" : "png"}`;
+      link.download =
+        `${safeName}.${format === "jpeg" ? "jpg" : "png"}`;
+
       link.href = downloadUrl;
 
       document.body.appendChild(link);
       link.click();
       link.remove();
 
-      // Release download URL after browser has started downloading
       const urlToRelease = downloadUrl;
       downloadUrl = null;
 
@@ -507,7 +812,8 @@ export default function useEditorExport({
       alert(
         error?.message?.includes("tainted")
           ? "Export failed because an image could not be accessed safely. Please re-import that image and try again."
-          : error?.message || "Unable to export image. Please try again."
+          : error?.message ||
+            "Unable to export image. Please try again."
       );
 
     } finally {
@@ -520,6 +826,7 @@ export default function useEditorExport({
         outputCanvas.height = 0;
       }
 
+      exportLockRef.current = false;
       setIsExporting(false);
     }
   };

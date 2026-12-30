@@ -12,17 +12,13 @@ import {
 // ============================================
 
 const getSettings = (effect) => {
-  if (
-    !effect ||
-    typeof effect !== "object" ||
-    !effect.settings ||
-    typeof effect.settings !== "object" ||
-    Array.isArray(effect.settings)
-  ) {
-    return {};
-  }
+  const settings = effect?.settings;
 
-  return effect.settings;
+  return settings &&
+    typeof settings === "object" &&
+    !Array.isArray(settings)
+    ? settings
+    : {};
 };
 
 const getNumber = (value, fallback, min, max) => {
@@ -90,7 +86,6 @@ export const applyGlowEffect = (source, effect) => {
   const glowColor =
     effect?.type === "dark-glow" ? "#000000" : "#ffffff";
 
-  // Create padded canvas to avoid blur clipping
   const padded = createCanvas(
     width + padding * 2,
     height + padding * 2
@@ -100,19 +95,16 @@ export const applyGlowEffect = (source, effect) => {
 
   paddedCtx.drawImage(source, padding, padding);
 
-  // Create tinted silhouette
   const silhouette = createTintedSilhouette(
     padded,
     glowColor
   );
 
-  // Blur silhouette
   const blurredGlow = createBlurredCanvas(
     silhouette,
     blurRadius
   );
 
-  // Composite glow with original image
   const result = createCanvas(width, height);
   const ctx = get2DContext(result);
 
@@ -173,7 +165,6 @@ export const applySoftGlow = (source, effect) => {
   const blurRadius = radius * 0.3;
   const padding = Math.ceil(blurRadius * 3);
 
-  // Create padded source
   const padded = createCanvas(
     width + padding * 2,
     height + padding * 2
@@ -183,13 +174,11 @@ export const applySoftGlow = (source, effect) => {
 
   paddedCtx.drawImage(source, padding, padding);
 
-  // Blur padded source
   const blurred = createBlurredCanvas(
     padded,
     blurRadius
   );
 
-  // Composite blur over original
   const result = createCanvas(width, height);
   const ctx = get2DContext(result);
 
@@ -267,7 +256,7 @@ export const applyLongShadow = (source, effect) => {
     Math.min(40, Math.ceil(distance / 4))
   );
 
-  // Build repeated shadow silhouettes
+  // Repeated silhouettes create the long-shadow trail.
   for (let i = 1; i <= steps; i++) {
     const progress = i / steps;
 
@@ -278,7 +267,6 @@ export const applyLongShadow = (source, effect) => {
     );
   }
 
-  // Tint the shadow while preserving transparency
   shadowCtx.save();
 
   try {
@@ -301,7 +289,6 @@ export const applyLongShadow = (source, effect) => {
     ctx.restore();
   }
 
-  // Original image stays above the shadow
   ctx.drawImage(source, 0, 0);
 
   return result;
@@ -322,8 +309,12 @@ export const applyRadialShadow = (source, effect) => {
   const intensity =
     getNumber(settings.intensity, 50, 0, 100) / 100;
 
-  // Keep inner radius smaller than outer radius
-  const radius = getNumber(settings.radius, 50, 0, 99);
+  const radius = getNumber(
+    settings.radius,
+    50,
+    0,
+    99
+  );
 
   const opacity =
     getNumber(settings.opacity, 60, 0, 100) / 100;
@@ -338,7 +329,6 @@ export const applyRadialShadow = (source, effect) => {
   const centerY = height / 2;
 
   const maxRadius = Math.max(width, height) * 0.75;
-
   const innerRadius = maxRadius * (radius / 100);
 
   const shadow = createCanvas(width, height);
@@ -359,7 +349,6 @@ export const applyRadialShadow = (source, effect) => {
   shadowCtx.fillStyle = gradient;
   shadowCtx.fillRect(0, 0, width, height);
 
-  // Keep shadow inside the source image's alpha
   shadowCtx.save();
 
   try {
@@ -427,9 +416,29 @@ export const applyBumpMap = (source, effect) => {
   );
 
   const input = sourceData.data;
+  const pixelCount = width * height;
+
+  // ========================================
+  // PRECOMPUTE LUMINANCE
+  // ========================================
+
+  // Previously, each pixel recalculated the luminance
+  // of four neighboring pixels repeatedly.
+  //
+  // Now every source pixel's luminance is calculated
+  // exactly once and reused during lighting.
+
+  const luminance = new Float64Array(pixelCount);
+
+  for (let i = 0, pixel = 0; i < input.length; i += 4, pixel++) {
+    luminance[pixel] = (
+      input[i] * 0.299 +
+      input[i + 1] * 0.587 +
+      input[i + 2] * 0.114
+    ) / 255;
+  }
 
   const outputCanvas = createCanvas(width, height);
-
   const outputCtx = get2DContext(outputCanvas);
 
   const outputData = outputCtx.createImageData(
@@ -444,20 +453,7 @@ export const applyBumpMap = (source, effect) => {
     Math.round(1 + softness / 20)
   );
 
-  const getLuminance = (x, y) => {
-    x = Math.max(0, Math.min(width - 1, x));
-    y = Math.max(0, Math.min(height - 1, y));
-
-    const i = (y * width + x) * 4;
-
-    return (
-      input[i] * 0.299 +
-      input[i + 1] * 0.587 +
-      input[i + 2] * 0.114
-    ) / 255;
-  };
-
-  // Light direction
+  // Precompute lighting constants.
   const lightX = -0.5;
   const lightY = -0.5;
   const lightZ = 1;
@@ -468,21 +464,41 @@ export const applyBumpMap = (source, effect) => {
     lightZ * lightZ
   );
 
-  const baseline = lightZ / lightLength;
+  const inverseLightLength = 1 / lightLength;
+  const baseline = lightZ * inverseLightLength;
+
+  const gradientScale = depth * 8;
+  const lightingScale = strength * 1.5;
+
+  const maxX = width - 1;
+  const maxY = height - 1;
+
+  // ========================================
+  // OPTIMIZED LIGHTING PASS
+  // ========================================
 
   for (let y = 0; y < height; y++) {
+    const topY = Math.max(0, y - radius);
+    const bottomY = Math.min(maxY, y + radius);
+
+    const topRow = topY * width;
+    const bottomRow = bottomY * width;
+
+    const row = y * width;
+    const outputRow = row * 4;
+
     for (let x = 0; x < width; x++) {
-      const i = (y * width + x) * 4;
+      const leftX = Math.max(0, x - radius);
+      const rightX = Math.min(maxX, x + radius);
 
-      // Estimate surface gradients
-      const left = getLuminance(x - radius, y);
-      const right = getLuminance(x + radius, y);
+      const left = luminance[row + leftX];
+      const right = luminance[row + rightX];
 
-      const top = getLuminance(x, y - radius);
-      const bottom = getLuminance(x, y + radius);
+      const top = luminance[topRow + x];
+      const bottom = luminance[bottomRow + x];
 
-      const dx = (right - left) * depth * 8;
-      const dy = (bottom - top) * depth * 8;
+      const dx = (right - left) * gradientScale;
+      const dy = (bottom - top) * gradientScale;
 
       let normalX = -dx;
       let normalY = -dy;
@@ -494,29 +510,32 @@ export const applyBumpMap = (source, effect) => {
         normalZ * normalZ
       );
 
-      normalX /= normalLength;
-      normalY /= normalLength;
-      normalZ /= normalLength;
+      const inverseNormalLength = 1 / normalLength;
 
-      // Calculate diffuse lighting
+      normalX *= inverseNormalLength;
+      normalY *= inverseNormalLength;
+      normalZ *= inverseNormalLength;
+
       const diffuse = Math.max(
         0,
         (
           normalX * lightX +
           normalY * lightY +
           normalZ * lightZ
-        ) / lightLength
+        ) * inverseLightLength
       );
 
       const lighting =
-        1 + (diffuse - baseline) * strength * 1.5;
+        1 + (diffuse - baseline) * lightingScale;
 
-      output[i] = clamp(input[i] * lighting);
-      output[i + 1] = clamp(input[i + 1] * lighting);
-      output[i + 2] = clamp(input[i + 2] * lighting);
+      const index = outputRow + x * 4;
 
-      // Preserve original transparency
-      output[i + 3] = input[i + 3];
+      output[index] = clamp(input[index] * lighting);
+      output[index + 1] = clamp(input[index + 1] * lighting);
+      output[index + 2] = clamp(input[index + 2] * lighting);
+
+      // Preserve original transparency.
+      output[index + 3] = input[index + 3];
     }
   }
 
@@ -570,7 +589,11 @@ export const applyRays = (source, effect) => {
   ) * length;
 
   const rayCount = 28;
-  const angleStep = (Math.PI * 2) / rayCount;
+  const angleStep = Math.PI * 2 / rayCount;
+  const spread = angleStep * 0.32;
+
+  const innerAlpha = intensity * 0.65;
+  const middleAlpha = intensity * 0.3;
 
   ctx.save();
 
@@ -580,26 +603,27 @@ export const applyRays = (source, effect) => {
     for (let i = 0; i < rayCount; i++) {
       const rayAngle = i * angleStep + angle;
 
-      const spread = angleStep * 0.32;
-
       const startAngle = rayAngle - spread;
       const endAngle = rayAngle + spread;
+
+      const rayCos = Math.cos(rayAngle);
+      const raySin = Math.sin(rayAngle);
 
       const rayGradient = ctx.createLinearGradient(
         centerX,
         centerY,
-        centerX + Math.cos(rayAngle) * maxRadius,
-        centerY + Math.sin(rayAngle) * maxRadius
+        centerX + rayCos * maxRadius,
+        centerY + raySin * maxRadius
       );
 
       rayGradient.addColorStop(
         0,
-        `rgba(255, 255, 220, ${intensity * 0.65})`
+        `rgba(255, 255, 220, ${innerAlpha})`
       );
 
       rayGradient.addColorStop(
         0.6,
-        `rgba(255, 245, 210, ${intensity * 0.3})`
+        `rgba(255, 245, 210, ${middleAlpha})`
       );
 
       rayGradient.addColorStop(
@@ -633,7 +657,7 @@ export const applyRays = (source, effect) => {
     ctx.restore();
   }
 
-  // Keep rays inside the original image transparency
+  // Keep rays inside the original image transparency.
   ctx.save();
 
   try {

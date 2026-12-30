@@ -21,17 +21,13 @@ const validateSource = (source) => {
 };
 
 const getSettings = (effect) => {
-  if (
-    !effect ||
-    typeof effect !== "object" ||
-    !effect.settings ||
-    typeof effect.settings !== "object" ||
-    Array.isArray(effect.settings)
-  ) {
-    return {};
-  }
+  const settings = effect?.settings;
 
-  return effect.settings;
+  return settings &&
+    typeof settings === "object" &&
+    !Array.isArray(settings)
+    ? settings
+    : {};
 };
 
 const getNumber = (value, fallback, min, max) => {
@@ -56,41 +52,6 @@ const getContext = (canvas) => {
   return ctx;
 };
 
-
-// Convert a pixel from the image buffer to grayscale
-const getGray = (pixels, width, height, x, y) => {
-  x = clamp(Math.round(x), 0, width - 1);
-  y = clamp(Math.round(y), 0, height - 1);
-
-  const i = (y * width + x) * 4;
-
-  return (
-    pixels[i] * 0.299 +
-    pixels[i + 1] * 0.587 +
-    pixels[i + 2] * 0.114
-  );
-};
-
-// Precompute grayscale values for Oil Paint
-const createGrayBuffer = (pixels, width, height) => {
-  const gray = new Float32Array(width * height);
-
-  for (let i = 0; i < gray.length; i++) {
-    const p = i * 4;
-
-    gray[i] =
-      pixels[p] * 0.299 +
-      pixels[p + 1] * 0.587 +
-      pixels[p + 2] * 0.114;
-  }
-
-  return gray;
-};
-
-
-
-
-// Safely read source pixels
 const getSourcePixels = (source) => {
   validateSource(source);
 
@@ -116,28 +77,44 @@ const getSourcePixels = (source) => {
       ctx,
       imageData
     };
-} catch {
-  return null;
-}
+  } catch {
+    return null;
+  }
 };
 
-// Get a safe RGB color from a hex value
 const getSafeColor = (value) => {
   if (typeof value !== "string") {
     return [255, 255, 255];
   }
 
-  let hex = value.trim().replace("#", "");
+  let hex = value.trim();
 
-  if (/^[0-9a-fA-F]{3}$/.test(hex)) {
-    hex = hex
-      .split("")
-      .map((character) => character + character)
-      .join("");
+  if (hex.startsWith("#")) {
+    hex = hex.slice(1);
   }
 
-  if (!/^[0-9a-fA-F]{6}$/.test(hex)) {
+  if (hex.length === 3) {
+    hex =
+      hex[0] + hex[0] +
+      hex[1] + hex[1] +
+      hex[2] + hex[2];
+  }
+
+  if (hex.length !== 6) {
     return [255, 255, 255];
+  }
+
+  for (let i = 0; i < 6; i++) {
+    const code = hex.charCodeAt(i);
+
+    const valid =
+      (code >= 48 && code <= 57) ||
+      (code >= 65 && code <= 70) ||
+      (code >= 97 && code <= 102);
+
+    if (!valid) {
+      return [255, 255, 255];
+    }
   }
 
   return [
@@ -145,6 +122,76 @@ const getSafeColor = (value) => {
     parseInt(hex.slice(2, 4), 16),
     parseInt(hex.slice(4, 6), 16)
   ];
+};
+
+// ============================================
+// GRAYSCALE BUFFER
+// ============================================
+
+const createGrayBuffer = (pixels, width, height) => {
+  const gray = new Float32Array(width * height);
+
+  let pixelIndex = 0;
+
+  for (let i = 0; i < gray.length; i++) {
+    gray[i] =
+      pixels[pixelIndex] * 0.299 +
+      pixels[pixelIndex + 1] * 0.587 +
+      pixels[pixelIndex + 2] * 0.114;
+
+    pixelIndex += 4;
+  }
+
+  return gray;
+};
+
+// ============================================
+// OPTIMIZED SOBEL CALCULATION
+// ============================================
+
+const getSobelFromRows = (
+  gray,
+  topRow,
+  currentRow,
+  bottomRow,
+  leftX,
+  centerX,
+  rightX
+) => {
+  const topLeft = gray[topRow + leftX];
+  const top = gray[topRow + centerX];
+  const topRight = gray[topRow + rightX];
+
+  const left = gray[currentRow + leftX];
+  const right = gray[currentRow + rightX];
+
+  const bottomLeft = gray[bottomRow + leftX];
+  const bottom = gray[bottomRow + centerX];
+  const bottomRight = gray[bottomRow + rightX];
+
+  const gx =
+    -topLeft +
+    topRight -
+    2 * left +
+    2 * right -
+    bottomLeft +
+    bottomRight;
+
+  const gy =
+    -topLeft -
+    2 * top -
+    topRight +
+    bottomLeft +
+    2 * bottom +
+    bottomRight;
+
+  return Math.sqrt(gx * gx + gy * gy);
+};
+
+const getClampedX = (x, width) => {
+  if (x < 0) return 0;
+  if (x >= width) return width - 1;
+  return x;
 };
 
 // ============================================
@@ -176,7 +223,7 @@ export const applyEdgeDetect = (source, effect) => {
     return source;
   }
 
-  const { ctx, imageData } = result;
+  const { canvas, ctx, imageData } = result;
 
   const pixels = imageData.data;
   const original = new Uint8ClampedArray(pixels);
@@ -184,45 +231,51 @@ export const applyEdgeDetect = (source, effect) => {
   const width = source.width;
   const height = source.height;
 
+  const gray = createGrayBuffer(
+    original,
+    width,
+    height
+  );
+
+  let pixelIndex = 0;
+
   for (let y = 0; y < height; y++) {
+    const topRow = Math.max(0, y - 1) * width;
+    const currentRow = y * width;
+    const bottomRow = Math.min(height - 1, y + 1) * width;
+
     for (let x = 0; x < width; x++) {
-      const gx =
-        -getGray(original, width, height, x - 1, y - 1) +
-        getGray(original, width, height, x + 1, y - 1) -
-        2 * getGray(original, width, height, x - 1, y) +
-        2 * getGray(original, width, height, x + 1, y) -
-        getGray(original, width, height, x - 1, y + 1) +
-        getGray(original, width, height, x + 1, y + 1);
+      const leftX = x > 0 ? x - 1 : 0;
+      const rightX = x < width - 1 ? x + 1 : width - 1;
 
-      const gy =
-        -getGray(original, width, height, x - 1, y - 1) -
-        2 * getGray(original, width, height, x, y - 1) -
-        getGray(original, width, height, x + 1, y - 1) +
-        getGray(original, width, height, x - 1, y + 1) +
-        2 * getGray(original, width, height, x, y + 1) +
-        getGray(original, width, height, x + 1, y + 1);
-
-      let edge = Math.sqrt(gx * gx + gy * gy);
+      let edge = getSobelFromRows(
+        gray,
+        topRow,
+        currentRow,
+        bottomRow,
+        leftX,
+        x,
+        rightX
+      );
 
       if (edge < threshold) {
         edge = 0;
       }
 
-      const i = (y * width + x) * 4;
       const value = clamp(edge) * strength;
 
-      pixels[i] = value;
-      pixels[i + 1] = value;
-      pixels[i + 2] = value;
+      pixels[pixelIndex] = value;
+      pixels[pixelIndex + 1] = value;
+      pixels[pixelIndex + 2] = value;
+      pixels[pixelIndex + 3] = original[pixelIndex + 3];
 
-      // Preserve original alpha
-      pixels[i + 3] = original[i + 3];
+      pixelIndex += 4;
     }
   }
 
   ctx.putImageData(imageData, 0, 0);
 
-  return result.canvas;
+  return canvas;
 };
 
 // ============================================
@@ -249,7 +302,7 @@ export const applyFindEdges = (source, effect) => {
     return source;
   }
 
-  const { ctx, imageData } = result;
+  const { canvas, ctx, imageData } = result;
 
   const pixels = imageData.data;
   const original = new Uint8ClampedArray(pixels);
@@ -257,48 +310,63 @@ export const applyFindEdges = (source, effect) => {
   const width = source.width;
   const height = source.height;
 
-  for (let y = 0; y < height; y++) {
-  for (let x = 0; x < width; x++) {
-      const gx =
-        -getGray(original, width, height, x - 1, y - 1) +
-        getGray(original, width, height, x + 1, y - 1) -
-        2 * getGray(original, width, height, x - 1, y) +
-        2 * getGray(original, width, height, x + 1, y) -
-        getGray(original, width, height, x - 1, y + 1) +
-        getGray(original, width, height, x + 1, y + 1);
+  const gray = createGrayBuffer(
+    original,
+    width,
+    height
+  );
 
-      const gy =
-        -getGray(original, width, height, x - 1, y - 1) -
-        2 * getGray(original, width, height, x, y - 1) -
-        getGray(original, width, height, x + 1, y - 1) +
-        getGray(original, width, height, x - 1, y + 1) +
-        2 * getGray(original, width, height, x, y + 1) +
-        getGray(original, width, height, x + 1, y + 1);
+  const inverseAmount = 1 - amount;
+
+  let pixelIndex = 0;
+
+  for (let y = 0; y < height; y++) {
+    const topRow = Math.max(0, y - 1) * width;
+    const currentRow = y * width;
+    const bottomRow = Math.min(height - 1, y + 1) * width;
+
+    for (let x = 0; x < width; x++) {
+      const leftX = x > 0 ? x - 1 : 0;
+      const rightX = x < width - 1 ? x + 1 : width - 1;
 
       const edge = clamp(
-        Math.sqrt(gx * gx + gy * gy)
+        getSobelFromRows(
+          gray,
+          topRow,
+          currentRow,
+          bottomRow,
+          leftX,
+          x,
+          rightX
+        )
       );
 
-      const value = invert ? 255 - edge : edge;
+      const value = invert
+        ? 255 - edge
+        : edge;
 
-      const i = (y * width + x) * 4;
+      pixels[pixelIndex] =
+        original[pixelIndex] * inverseAmount +
+        value * amount;
 
-      pixels[i] =
-        original[i] * (1 - amount) + value * amount;
+      pixels[pixelIndex + 1] =
+        original[pixelIndex + 1] * inverseAmount +
+        value * amount;
 
-      pixels[i + 1] =
-        original[i + 1] * (1 - amount) + value * amount;
+      pixels[pixelIndex + 2] =
+        original[pixelIndex + 2] * inverseAmount +
+        value * amount;
 
-      pixels[i + 2] =
-        original[i + 2] * (1 - amount) + value * amount;
+      pixels[pixelIndex + 3] =
+        original[pixelIndex + 3];
 
-      pixels[i + 3] = original[i + 3];
+      pixelIndex += 4;
     }
   }
 
   ctx.putImageData(imageData, 0, 0);
 
-  return result.canvas;
+  return canvas;
 };
 
 // ============================================
@@ -337,7 +405,7 @@ export const applyEmboss = (source, effect) => {
     return source;
   }
 
-  const { ctx, imageData } = result;
+  const { canvas, ctx, imageData } = result;
 
   const pixels = imageData.data;
   const original = new Uint8ClampedArray(pixels);
@@ -345,78 +413,61 @@ export const applyEmboss = (source, effect) => {
   const width = source.width;
   const height = source.height;
 
+  const gray = createGrayBuffer(
+    original,
+    width,
+    height
+  );
+
   const angle = angleDegrees * Math.PI / 180;
 
   const offsetX = Math.round(Math.cos(angle));
   const offsetY = Math.round(Math.sin(angle));
 
+  const inverseStrength = 1 - strength;
+
+  let pixelIndex = 0;
+
   for (let y = 0; y < height; y++) {
+    const firstY = Math.max(0, y - offsetY);
+    const secondY = Math.max(0, Math.min(height - 1, y + offsetY));
+
     for (let x = 0; x < width; x++) {
-      const x1 = clamp(
-        x - offsetX,
-        0,
-        width - 1
-      );
+      const firstX = getClampedX(x - offsetX, width);
+      const secondX = getClampedX(x + offsetX, width);
 
-      const y1 = clamp(
-        y - offsetY,
-        0,
-        height - 1
-      );
+      const gray1 =
+        gray[firstY * width + firstX];
 
-      const x2 = clamp(
-        x + offsetX,
-        0,
-        width - 1
-      );
-
-      const y2 = clamp(
-        y + offsetY,
-        0,
-        height - 1
-      );
-
-      const gray1 = getGray(
-        original,
-        width,
-        height,
-        x1,
-        y1
-      );
-
-      const gray2 = getGray(
-        original,
-        width,
-        height,
-        x2,
-        y2
-      );
+      const gray2 =
+        gray[secondY * width + secondX];
 
       const embossed = clamp(
         128 + (gray1 - gray2) * depth
       );
 
-      const i = (y * width + x) * 4;
-
-      pixels[i] =
-        original[i] * (1 - strength) +
+      pixels[pixelIndex] =
+        original[pixelIndex] * inverseStrength +
         embossed * strength;
 
-      pixels[i + 1] =
-        original[i + 1] * (1 - strength) +
+      pixels[pixelIndex + 1] =
+        original[pixelIndex + 1] * inverseStrength +
         embossed * strength;
 
-      pixels[i + 2] =
-        original[i + 2] * (1 - strength) +
+      pixels[pixelIndex + 2] =
+        original[pixelIndex + 2] * inverseStrength +
         embossed * strength;
 
-      pixels[i + 3] = original[i + 3];
+      pixels[pixelIndex + 3] =
+        original[pixelIndex + 3];
+
+      pixelIndex += 4;
     }
   }
 
   ctx.putImageData(imageData, 0, 0);
 
-  return result.canvas;
+  return canvas;
 };
 
 // ============================================
@@ -448,13 +499,19 @@ export const applyOutline = (source, effect) => {
     return source;
   }
 
-  const { ctx, imageData } = result;
+  const { canvas, ctx, imageData } = result;
 
   const pixels = imageData.data;
   const original = new Uint8ClampedArray(pixels);
 
   const width = source.width;
   const height = source.height;
+
+  const gray = createGrayBuffer(
+    original,
+    width,
+    height
+  );
 
   const [red, green, blue] = getSafeColor(
     settings.color ?? "#ffffff"
@@ -465,75 +522,78 @@ export const applyOutline = (source, effect) => {
     Math.round(thickness)
   );
 
+  const offsets = [
+    [-radius, -radius],
+    [0, -radius],
+    [radius, -radius],
+    [-radius, 0],
+    [radius, 0],
+    [-radius, radius],
+    [0, radius],
+    [radius, radius]
+  ];
+
+  let pixelIndex = 0;
+
   for (let y = 0; y < height; y++) {
+    const rowOffset = y * width;
+
     for (let x = 0; x < width; x++) {
-      const center = getGray(
-        original,
-        width,
-        height,
-        x,
-        y
-      );
+      const center = gray[rowOffset + x];
 
       let maxDifference = 0;
 
-      for (let dy = -radius; dy <= radius; dy += radius) {
-        for (let dx = -radius; dx <= radius; dx += radius) {
-          if (dx === 0 && dy === 0) {
-            continue;
-          }
+      for (let j = 0; j < 8; j++) {
+        const offset = offsets[j];
 
-          const nx = clamp(
-            x + dx,
-            0,
-            width - 1
-          );
+        const nx = getClampedX(
+          x + offset[0],
+          width
+        );
 
-          const ny = clamp(
-            y + dy,
-            0,
-            height - 1
-          );
+        const ny = Math.max(
+          0,
+          Math.min(height - 1, y + offset[1])
+        );
 
-          const neighbor = getGray(
-            original,
-            width,
-            height,
-            nx,
-            ny
-          );
+        const neighbor = gray[ny * width + nx];
 
-          maxDifference = Math.max(
-            maxDifference,
-            Math.abs(center - neighbor)
-          );
+        const difference = Math.abs(
+          center - neighbor
+        );
+
+        if (difference > maxDifference) {
+          maxDifference = difference;
         }
       }
 
       const edgeAlpha =
         (maxDifference / 255) * opacity;
 
-      const i = (y * width + x) * 4;
+      const inverseAlpha = 1 - edgeAlpha;
 
-      pixels[i] =
-        original[i] * (1 - edgeAlpha) +
+      pixels[pixelIndex] =
+        original[pixelIndex] * inverseAlpha +
         red * edgeAlpha;
 
-      pixels[i + 1] =
-        original[i + 1] * (1 - edgeAlpha) +
+      pixels[pixelIndex + 1] =
+        original[pixelIndex + 1] * inverseAlpha +
         green * edgeAlpha;
 
-      pixels[i + 2] =
-        original[i + 2] * (1 - edgeAlpha) +
+      pixels[pixelIndex + 2] =
+        original[pixelIndex + 2] * inverseAlpha +
         blue * edgeAlpha;
 
-      pixels[i + 3] = original[i + 3];
+      pixels[pixelIndex + 3] =
+        original[pixelIndex + 3];
+
+      pixelIndex += 4;
     }
   }
 
   ctx.putImageData(imageData, 0, 0);
 
-  return result.canvas;
+  return canvas;
 };
 
 // ============================================
@@ -561,7 +621,7 @@ export const applySketch = (source, effect) => {
     return source;
   }
 
-  const { ctx, imageData } = result;
+  const { canvas, ctx, imageData } = result;
 
   const pixels = imageData.data;
   const original = new Uint8ClampedArray(pixels);
@@ -569,49 +629,37 @@ export const applySketch = (source, effect) => {
   const width = source.width;
   const height = source.height;
 
+  const gray = createGrayBuffer(
+    original,
+    width,
+    height
+  );
+
+  const edgeMultiplier = 0.5 + intensity * 2;
+  const inverseAmount = 1 - amount;
+
+  let pixelIndex = 0;
+
   for (let y = 0; y < height; y++) {
+    const rowOffset = y * width;
+    const nextRow = Math.min(height - 1, y + 1) * width;
+
     for (let x = 0; x < width; x++) {
-      const i = (y * width + x) * 4;
+      const center = gray[rowOffset + x];
 
-      const center = getGray(
-        original,
-        width,
-        height,
-        x,
-        y
-      );
+      const right = gray[
+        rowOffset + Math.min(width - 1, x + 1)
+      ];
 
-      const right = getGray(
-        original,
-        width,
-        height,
-        x + 1,
-        y
-      );
+      const bottom = gray[nextRow + x];
 
-      const bottom = getGray(
-        original,
-        width,
-        height,
-        x,
-        y + 1
-      );
+      const diagonal1 = gray[
+        nextRow + Math.min(width - 1, x + 1)
+      ];
 
-      const diagonal1 = getGray(
-        original,
-        width,
-        height,
-        x + 1,
-        y + 1
-      );
-
-      const diagonal2 = getGray(
-        original,
-        width,
-        height,
-        x - 1,
-        y + 1
-      );
+      const diagonal2 = gray[
+        nextRow + Math.max(0, x - 1)
+      ];
 
       const edge =
         Math.abs(center - right) +
@@ -620,34 +668,35 @@ export const applySketch = (source, effect) => {
         Math.abs(center - diagonal2) * 0.5;
 
       const edgeStrength = clamp(
-        edge * (0.5 + intensity * 2),
+        edge * edgeMultiplier,
         0,
         255
       );
 
-      const sketchValue = clamp(
-        255 - edgeStrength
-      );
+      const sketchValue = 255 - edgeStrength;
 
-      pixels[i] =
-        original[i] * (1 - amount) +
+      pixels[pixelIndex] =
+        original[pixelIndex] * inverseAmount +
         sketchValue * amount;
 
-      pixels[i + 1] =
-        original[i + 1] * (1 - amount) +
+      pixels[pixelIndex + 1] =
+        original[pixelIndex + 1] * inverseAmount +
         sketchValue * amount;
 
-      pixels[i + 2] =
-        original[i + 2] * (1 - amount) +
+      pixels[pixelIndex + 2] =
+        original[pixelIndex + 2] * inverseAmount +
         sketchValue * amount;
 
-      pixels[i + 3] = original[i + 3];
+      pixels[pixelIndex + 3] =
+        original[pixelIndex + 3];
+
+      pixelIndex += 4;
     }
   }
 
   ctx.putImageData(imageData, 0, 0);
 
-  return result.canvas;
+  return canvas;
 };
 
 // ============================================
@@ -686,7 +735,7 @@ export const applyCartoon = (source, effect) => {
     return source;
   }
 
-  const { ctx, imageData } = result;
+  const { canvas, ctx, imageData } = result;
 
   const pixels = imageData.data;
   const original = new Uint8ClampedArray(pixels);
@@ -694,39 +743,49 @@ export const applyCartoon = (source, effect) => {
   const width = source.width;
   const height = source.height;
 
+  const gray = createGrayBuffer(
+    original,
+    width,
+    height
+  );
+
   const colorStep = 255 / (colors - 1);
   const edgeThreshold = 180 - detail * 1.4;
 
-  for (let y = 0; y < height; y++) {
-    for (let x = 0; x < width; x++) {
-      const i = (y * width + x) * 4;
+  const inverseStrength = 1 - strength;
 
+  let pixelIndex = 0;
+
+  for (let y = 0; y < height; y++) {
+    const topRow = Math.max(0, y - 1) * width;
+    const currentRow = y * width;
+    const bottomRow = Math.min(height - 1, y + 1) * width;
+
+    for (let x = 0; x < width; x++) {
       const red =
-        Math.round(original[i] / colorStep) * colorStep;
+        Math.round(original[pixelIndex] / colorStep) *
+        colorStep;
 
       const green =
-        Math.round(original[i + 1] / colorStep) * colorStep;
+        Math.round(original[pixelIndex + 1] / colorStep) *
+        colorStep;
 
       const blue =
-        Math.round(original[i + 2] / colorStep) * colorStep;
+        Math.round(original[pixelIndex + 2] / colorStep) *
+        colorStep;
 
-      const gx =
-        -getGray(original, width, height, x - 1, y - 1) +
-        getGray(original, width, height, x + 1, y - 1) -
-        2 * getGray(original, width, height, x - 1, y) +
-        2 * getGray(original, width, height, x + 1, y) -
-        getGray(original, width, height, x - 1, y + 1) +
-        getGray(original, width, height, x + 1, y + 1);
+      const leftX = x > 0 ? x - 1 : 0;
+      const rightX = x < width - 1 ? x + 1 : width - 1;
 
-      const gy =
-        -getGray(original, width, height, x - 1, y - 1) -
-        2 * getGray(original, width, height, x, y - 1) -
-        getGray(original, width, height, x + 1, y - 1) +
-        getGray(original, width, height, x - 1, y + 1) +
-        2 * getGray(original, width, height, x, y + 1) +
-        getGray(original, width, height, x + 1, y + 1);
-
-      const edge = Math.sqrt(gx * gx + gy * gy);
+      const edge = getSobelFromRows(
+        gray,
+        topRow,
+        currentRow,
+        bottomRow,
+        leftX,
+        x,
+        rightX
+      );
 
       const edgeMask = clamp(
         (edge - edgeThreshold) / 120,
@@ -736,25 +795,28 @@ export const applyCartoon = (source, effect) => {
 
       const edgeFactor = 1 - edgeMask * 0.9;
 
-      pixels[i] =
-        original[i] * (1 - strength) +
+      pixels[pixelIndex] =
+        original[pixelIndex] * inverseStrength +
         red * edgeFactor * strength;
 
-      pixels[i + 1] =
-        original[i + 1] * (1 - strength) +
+      pixels[pixelIndex + 1] =
+        original[pixelIndex + 1] * inverseStrength +
         green * edgeFactor * strength;
 
-      pixels[i + 2] =
-        original[i + 2] * (1 - strength) +
+      pixels[pixelIndex + 2] =
+        original[pixelIndex + 2] * inverseStrength +
         blue * edgeFactor * strength;
 
-      pixels[i + 3] = original[i + 3];
+      pixels[pixelIndex + 3] =
+        original[pixelIndex + 3];
+
+      pixelIndex += 4;
     }
   }
 
   ctx.putImageData(imageData, 0, 0);
 
-  return result.canvas;
+  return canvas;
 };
 
 // ============================================
@@ -789,7 +851,7 @@ export const applyHalftone = (source, effect) => {
     return source;
   }
 
-  const { ctx, imageData } = result;
+  const { canvas, ctx, imageData } = result;
 
   const pixels = imageData.data;
   const original = new Uint8ClampedArray(pixels);
@@ -800,74 +862,109 @@ export const applyHalftone = (source, effect) => {
   const cellSize = dotSize;
   const maxRadius = cellSize * 0.5;
 
-  for (let y = 0; y < height; y++) {
-    for (let x = 0; x < width; x++) {
-      const i = (y * width + x) * 4;
+  const columns = Math.ceil(width / cellSize);
+  const rows = Math.ceil(height / cellSize);
 
-      const cellX =
-        Math.floor(x / cellSize) * cellSize;
+  const cellRadii = new Float32Array(
+    columns * rows
+  );
 
-      const cellY =
-        Math.floor(y / cellSize) * cellSize;
+  const cellCentersX = new Float32Array(columns);
+  const cellCentersY = new Float32Array(rows);
 
-      const centerX = Math.min(
-        cellX + cellSize / 2,
-        width - 1
-      );
+  const gray = createGrayBuffer(
+    original,
+    width,
+    height
+  );
 
-      const centerY = Math.min(
-        cellY + cellSize / 2,
-        height - 1
-      );
+  // Precompute cell centers.
+  for (let x = 0; x < columns; x++) {
+    cellCentersX[x] = Math.min(
+      x * cellSize + cellSize / 2,
+      width - 1
+    );
+  }
 
-      const gray = getGray(
-        original,
-        width,
-        height,
-        centerX,
-        centerY
-      );
+  for (let y = 0; y < rows; y++) {
+    cellCentersY[y] = Math.min(
+      y * cellSize + cellSize / 2,
+      height - 1
+    );
+  }
+
+  // Calculate one grayscale sample per cell.
+  for (let cellY = 0; cellY < rows; cellY++) {
+    const centerY = Math.round(cellCentersY[cellY]);
+
+    for (let cellX = 0; cellX < columns; cellX++) {
+      const centerX = Math.round(cellCentersX[cellX]);
+
+      const centerIndex =
+        centerY * width + centerX;
 
       const adjusted = clamp(
-        128 + (gray - 128) * contrast
+        128 +
+        (gray[centerIndex] - 128) * contrast
       );
 
-      const radius =
+      cellRadii[cellY * columns + cellX] =
         (1 - adjusted / 255) * maxRadius;
+    }
+  }
 
-      const distance = Math.sqrt(
-        (x - centerX) ** 2 +
-        (y - centerY) ** 2
-      );
+  const inverseAmount = 1 - amount;
+
+  let pixelIndex = 0;
+
+  for (let y = 0; y < height; y++) {
+    const cellY = Math.floor(y / cellSize);
+    const centerY = cellCentersY[cellY];
+    const dy = y - centerY;
+    const dySquared = dy * dy;
+
+    const cellRowOffset = cellY * columns;
+
+    for (let x = 0; x < width; x++) {
+      const cellX = Math.floor(x / cellSize);
+      const dx = x - cellCentersX[cellX];
+
+      const radius = cellRadii[
+        cellRowOffset + cellX
+      ];
 
       const dotValue =
-        distance <= radius ? 0 : 255;
+        dx * dx + dySquared <= radius * radius
+          ? 0
+          : 255;
 
-      pixels[i] =
-        original[i] * (1 - amount) +
+      pixels[pixelIndex] =
+        original[pixelIndex] * inverseAmount +
         dotValue * amount;
 
-      pixels[i + 1] =
-        original[i + 1] * (1 - amount) +
+      pixels[pixelIndex + 1] =
+        original[pixelIndex + 1] * inverseAmount +
         dotValue * amount;
 
-      pixels[i + 2] =
-        original[i + 2] * (1 - amount) +
+      pixels[pixelIndex + 2] =
+        original[pixelIndex + 2] * inverseAmount +
         dotValue * amount;
 
-      pixels[i + 3] = original[i + 3];
+      pixels[pixelIndex + 3] =
+        original[pixelIndex + 3];
+
+      pixelIndex += 4;
     }
   }
 
   ctx.putImageData(imageData, 0, 0);
 
-  return result.canvas;
+  return canvas;
 };
 
 // ============================================
 // 8. OIL PAINT
 // ============================================
-
 
 export const applyOilPaint = (source, effect) => {
   validateSource(source);
@@ -891,24 +988,36 @@ export const applyOilPaint = (source, effect) => {
   const width = source.width;
   const height = source.height;
 
-  // Limit working resolution to reduce processing cost.
-  const maxDimension = 720;
+  // Adaptive working resolution.
+  // Larger brushes use a smaller working image.
+  const maxDimension =
+    brushSize >= 20
+      ? 440
+      : brushSize >= 12
+        ? 520
+        : 640;
+
   const scale = Math.min(
     1,
     maxDimension / Math.max(width, height)
   );
 
-  const workWidth = Math.max(1, Math.round(width * scale));
-  const workHeight = Math.max(1, Math.round(height * scale));
+  const workWidth = Math.max(
+    1,
+    Math.round(width * scale)
+  );
 
-  const workingCanvas = createCanvas(workWidth, workHeight);
-  const workingCtx = workingCanvas.getContext("2d", {
-    willReadFrequently: true
-  });
+  const workHeight = Math.max(
+    1,
+    Math.round(height * scale)
+  );
 
-  if (!workingCtx) {
-    return source;
-  }
+  const workingCanvas = createCanvas(
+    workWidth,
+    workHeight
+  );
+
+  const workingCtx = getContext(workingCanvas);
 
   workingCtx.drawImage(
     source,
@@ -936,9 +1045,10 @@ export const applyOilPaint = (source, effect) => {
 
   const radius = Math.max(
     1,
-    Math.round(brushSize / 2 * scale)
+    Math.round(brushSize * 0.5 * scale)
   );
 
+  const diameter = radius * 2 + 1;
   const levels = 8;
 
   const bins = new Uint32Array(levels);
@@ -946,44 +1056,83 @@ export const applyOilPaint = (source, effect) => {
   const greenSums = new Float64Array(levels);
   const blueSums = new Float64Array(levels);
 
-  // Precompute grayscale values.
   const gray = createGrayBuffer(
     original,
     workWidth,
     workHeight
   );
 
+  // Precompute clamped neighborhood coordinates.
+  const xCoordinates = new Int32Array(
+    workWidth * diameter
+  );
+
+  const yCoordinates = new Int32Array(
+    workHeight * diameter
+  );
+
+  for (let x = 0; x < workWidth; x++) {
+    const offset = x * diameter;
+
+    for (let dx = -radius; dx <= radius; dx++) {
+      xCoordinates[offset + dx + radius] =
+        Math.max(
+          0,
+          Math.min(workWidth - 1, x + dx)
+        );
+    }
+  }
+
   for (let y = 0; y < workHeight; y++) {
+    const offset = y * diameter;
+
+    for (let dy = -radius; dy <= radius; dy++) {
+      yCoordinates[offset + dy + radius] =
+        Math.max(
+          0,
+          Math.min(workHeight - 1, y + dy)
+        );
+    }
+  }
+
+  const inverseIntensity = 1 - intensity;
+
+  for (let y = 0; y < workHeight; y++) {
+    const yOffset = y * diameter;
+
     for (let x = 0; x < workWidth; x++) {
       bins.fill(0);
       redSums.fill(0);
       greenSums.fill(0);
       blueSums.fill(0);
 
-      for (let dy = -radius; dy <= radius; dy++) {
-        const ny = Math.max(
-          0,
-          Math.min(workHeight - 1, y + dy)
-        );
+      const xOffset = x * diameter;
 
-        for (let dx = -radius; dx <= radius; dx++) {
-          const nx = Math.max(
-            0,
-            Math.min(workWidth - 1, x + dx)
-          );
+      for (let dy = 0; dy < diameter; dy++) {
+        const ny = yCoordinates[yOffset + dy];
+        const rowOffset = ny * workWidth;
 
-          const ni = (ny * workWidth + nx) * 4;
+        for (let dx = 0; dx < diameter; dx++) {
+          const nx = xCoordinates[xOffset + dx];
+
+          const neighborIndex =
+            rowOffset + nx;
+
+          const colorIndex =
+            neighborIndex * 4;
 
           const bin = Math.min(
             levels - 1,
-            Math.floor(gray[ny * workWidth + nx] / 256 * levels)
+            Math.floor(
+              gray[neighborIndex] / 256 * levels
+            )
           );
 
           bins[bin]++;
 
-          redSums[bin] += original[ni];
-          greenSums[bin] += original[ni + 1];
-          blueSums[bin] += original[ni + 2];
+          redSums[bin] += original[colorIndex];
+          greenSums[bin] += original[colorIndex + 1];
+          blueSums[bin] += original[colorIndex + 2];
         }
       }
 
@@ -1001,31 +1150,28 @@ export const applyOilPaint = (source, effect) => {
         continue;
       }
 
-      const i = (y * workWidth + x) * 4;
+      const pixelIndex =
+        (y * workWidth + x) * 4;
 
-      const paintRed = redSums[dominantBin] / count;
-      const paintGreen = greenSums[dominantBin] / count;
-      const paintBlue = blueSums[dominantBin] / count;
+      pixels[pixelIndex] =
+        original[pixelIndex] * inverseIntensity +
+        (redSums[dominantBin] / count) * intensity;
 
-      pixels[i] =
-        original[i] * (1 - intensity) +
-        paintRed * intensity;
+      pixels[pixelIndex + 1] =
+        original[pixelIndex + 1] * inverseIntensity +
+        (greenSums[dominantBin] / count) * intensity;
 
-      pixels[i + 1] =
-        original[i + 1] * (1 - intensity) +
-        paintGreen * intensity;
+      pixels[pixelIndex + 2] =
+        original[pixelIndex + 2] * inverseIntensity +
+        (blueSums[dominantBin] / count) * intensity;
 
-      pixels[i + 2] =
-        original[i + 2] * (1 - intensity) +
-        paintBlue * intensity;
-
-      pixels[i + 3] = original[i + 3];
+      pixels[pixelIndex + 3] =
+        original[pixelIndex + 3];
     }
   }
 
   workingCtx.putImageData(imageData, 0, 0);
 
-  // Return the effect at the original dimensions.
   if (scale === 1) {
     return workingCanvas;
   }
@@ -1050,4 +1196,3 @@ export const applyOilPaint = (source, effect) => {
 
   return result;
 };
-

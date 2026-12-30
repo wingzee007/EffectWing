@@ -7,6 +7,12 @@ import {
 } from "./helpers";
 
 // ============================================
+// CONFIGURATION
+// ============================================
+
+const FOUR_COLOR_MAX_DIMENSION = 640;
+
+// ============================================
 // SHARED VALIDATION HELPERS
 // ============================================
 
@@ -26,17 +32,13 @@ const validateSource = (source) => {
 };
 
 const getSettings = (effect) => {
-  if (
-    !effect ||
-    typeof effect !== "object" ||
-    !effect.settings ||
-    typeof effect.settings !== "object" ||
-    Array.isArray(effect.settings)
-  ) {
-    return {};
-  }
+  const settings = effect?.settings;
 
-  return effect.settings;
+  return settings &&
+    typeof settings === "object" &&
+    !Array.isArray(settings)
+    ? settings
+    : {};
 };
 
 const getNumber = (value, fallback, min, max) => {
@@ -59,7 +61,6 @@ const getContext = (canvas) => {
   return ctx;
 };
 
-// Validate CSS colors and fall back safely
 const getSafeColor = (ctx, value, fallback) => {
   ctx.fillStyle = fallback;
 
@@ -72,43 +73,43 @@ const getSafeColor = (ctx, value, fallback) => {
   return ctx.fillStyle;
 };
 
-// Mask a gradient using the original image transparency
-const maskGradientWithSource = (gradientCanvas, source) => {
-  const ctx = getContext(gradientCanvas);
-
-  ctx.save();
-
-  try {
-    ctx.globalAlpha = 1;
-    ctx.globalCompositeOperation = "destination-in";
-    ctx.drawImage(source, 0, 0);
-  } finally {
-    ctx.restore();
-  }
-
-  return gradientCanvas;
+const createGradientCanvas = (width, height) => {
+  return createCanvas(width, height);
 };
 
-// Composite a masked gradient over the original image
+// ============================================
+// SHARED GRADIENT COMPOSITING
+// ============================================
+
+// Draw the gradient only over the existing source pixels.
+// This avoids a separate destination-in masking pass.
 const compositeGradient = (source, gradientCanvas, opacity) => {
   if (opacity <= 0) {
     return source;
   }
 
-  const result = createCanvas(source.width, source.height);
+  const result = createCanvas(
+    source.width,
+    source.height
+  );
+
   const ctx = getContext(result);
 
   ctx.drawImage(source, 0, 0);
 
-  ctx.save();
+  ctx.globalCompositeOperation = "source-atop";
+  ctx.globalAlpha = opacity;
 
-  try {
-    ctx.globalAlpha = opacity;
-    ctx.globalCompositeOperation = "source-over";
-    ctx.drawImage(gradientCanvas, 0, 0);
-  } finally {
-    ctx.restore();
-  }
+  ctx.drawImage(
+    gradientCanvas,
+    0,
+    0,
+    source.width,
+    source.height
+  );
+
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = "source-over";
 
   return result;
 };
@@ -116,7 +117,6 @@ const compositeGradient = (source, gradientCanvas, opacity) => {
 // ============================================
 // FOUR COLOR GRADIENT
 // ============================================
-
 
 export const applyFourColorGradient = (source, effect) => {
   validateSource(source);
@@ -157,75 +157,106 @@ export const applyFourColorGradient = (source, effect) => {
     "#8338ec"
   );
 
-  const gradientCanvas = createCanvas(width, height);
+  // Render the smooth gradient at a smaller resolution.
+  // Canvas handles the final scaling.
+  const scale = Math.min(
+    1,
+    FOUR_COLOR_MAX_DIMENSION / Math.max(width, height)
+  );
 
-  const gradientCtx = gradientCanvas.getContext("2d", {
-    willReadFrequently: true
-  });
+  const gradientWidth = Math.max(
+    1,
+    Math.round(width * scale)
+  );
 
-  if (!gradientCtx) {
-    throw new Error("Could not create four-color gradient context.");
-  }
+  const gradientHeight = Math.max(
+    1,
+    Math.round(height * scale)
+  );
 
-  const imageData = gradientCtx.createImageData(width, height);
+  const gradientCanvas = createGradientCanvas(
+    gradientWidth,
+    gradientHeight
+  );
+
+  const gradientCtx = getContext(gradientCanvas);
+
+  const imageData = gradientCtx.createImageData(
+    gradientWidth,
+    gradientHeight
+  );
+
   const pixels = imageData.data;
 
-  // Precalculate horizontal color transitions.
-  const topColors = new Float32Array(width * 3);
-  const bottomColors = new Float32Array(width * 3);
+  // Precompute horizontal colors.
+  const top = new Float32Array(gradientWidth * 3);
+  const bottom = new Float32Array(gradientWidth * 3);
 
-  for (let x = 0; x < width; x++) {
+  for (let x = 0; x < gradientWidth; x++) {
     const horizontal =
-      width > 1 ? x / (width - 1) : 0;
+      gradientWidth > 1
+        ? x / (gradientWidth - 1)
+        : 0;
 
-    const top = mixColors(color1, color2, horizontal);
-    const bottom = mixColors(color3, color4, horizontal);
+    const topColor = mixColors(
+      color1,
+      color2,
+      horizontal
+    );
+
+    const bottomColor = mixColors(
+      color3,
+      color4,
+      horizontal
+    );
 
     const index = x * 3;
 
-    topColors[index] = top[0];
-    topColors[index + 1] = top[1];
-    topColors[index + 2] = top[2];
+    top[index] = topColor[0];
+    top[index + 1] = topColor[1];
+    top[index + 2] = topColor[2];
 
-    bottomColors[index] = bottom[0];
-    bottomColors[index + 1] = bottom[1];
-    bottomColors[index + 2] = bottom[2];
+    bottom[index] = bottomColor[0];
+    bottom[index + 1] = bottomColor[1];
+    bottom[index + 2] = bottomColor[2];
   }
 
-  // Blend the precomputed horizontal colors vertically.
-  for (let y = 0; y < height; y++) {
+  // Interpolate vertically.
+  for (let y = 0; y < gradientHeight; y++) {
     const vertical =
-      height > 1 ? y / (height - 1) : 0;
+      gradientHeight > 1
+        ? y / (gradientHeight - 1)
+        : 0;
 
-    for (let x = 0; x < width; x++) {
+    const inverse = 1 - vertical;
+
+    let pixelIndex = y * gradientWidth * 4;
+
+    for (let x = 0; x < gradientWidth; x++) {
       const colorIndex = x * 3;
-      const pixelIndex = (y * width + x) * 4;
 
-      pixels[pixelIndex] =
-        clamp(
-          topColors[colorIndex] +
-          (bottomColors[colorIndex] - topColors[colorIndex]) * vertical
-        );
+      pixels[pixelIndex] = clamp(
+        top[colorIndex] * inverse +
+        bottom[colorIndex] * vertical
+      );
 
-      pixels[pixelIndex + 1] =
-        clamp(
-          topColors[colorIndex + 1] +
-          (bottomColors[colorIndex + 1] - topColors[colorIndex + 1]) * vertical
-        );
+      pixels[pixelIndex + 1] = clamp(
+        top[colorIndex + 1] * inverse +
+        bottom[colorIndex + 1] * vertical
+      );
 
-      pixels[pixelIndex + 2] =
-        clamp(
-          topColors[colorIndex + 2] +
-          (bottomColors[colorIndex + 2] - topColors[colorIndex + 2]) * vertical
-        );
+      pixels[pixelIndex + 2] = clamp(
+        top[colorIndex + 2] * inverse +
+        bottom[colorIndex + 2] * vertical
+      );
 
       pixels[pixelIndex + 3] = 255;
+
+      pixelIndex += 4;
     }
   }
 
   gradientCtx.putImageData(imageData, 0, 0);
-
-  maskGradientWithSource(gradientCanvas, source);
 
   return compositeGradient(
     source,
@@ -234,21 +265,25 @@ export const applyFourColorGradient = (source, effect) => {
   );
 };
 
-
 // ============================================
-// GRADIENT OVERLAY
+// SHARED LINEAR GRADIENT RENDERER
 // ============================================
 
-export const applyGradientOverlay = (source, effect) => {
-  validateSource(source);
-
-  const settings = getSettings(effect);
-
+const applyLinearGradientInternal = (
+  source,
+  settings,
+  defaultOpacity
+) => {
   const width = source.width;
   const height = source.height;
 
   const opacity =
-    getNumber(settings.opacity, 50, 0, 100) / 100;
+    getNumber(
+      settings.opacity,
+      defaultOpacity,
+      0,
+      100
+    ) / 100;
 
   if (opacity === 0) {
     return source;
@@ -263,17 +298,24 @@ export const applyGradientOverlay = (source, effect) => {
 
   const angle = angleDegrees * Math.PI / 180;
 
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+
   const centerX = width / 2;
   const centerY = height / 2;
 
   const length =
-    Math.abs(width * Math.cos(angle)) +
-    Math.abs(height * Math.sin(angle));
+    Math.abs(width * cos) +
+    Math.abs(height * sin);
 
-  const dx = Math.cos(angle) * length / 2;
-  const dy = Math.sin(angle) * length / 2;
+  const dx = cos * length / 2;
+  const dy = sin * length / 2;
 
-  const gradientCanvas = createCanvas(width, height);
+  const gradientCanvas = createGradientCanvas(
+    width,
+    height
+  );
+
   const gradientCtx = getContext(gradientCanvas);
 
   const color1 = getSafeColor(
@@ -301,12 +343,24 @@ export const applyGradientOverlay = (source, effect) => {
   gradientCtx.fillStyle = gradient;
   gradientCtx.fillRect(0, 0, width, height);
 
-  maskGradientWithSource(gradientCanvas, source);
-
   return compositeGradient(
     source,
     gradientCanvas,
     opacity
+  );
+};
+
+// ============================================
+// GRADIENT OVERLAY
+// ============================================
+
+export const applyGradientOverlay = (source, effect) => {
+  validateSource(source);
+
+  return applyLinearGradientInternal(
+    source,
+    getSettings(effect),
+    50
   );
 };
 
@@ -317,71 +371,10 @@ export const applyGradientOverlay = (source, effect) => {
 export const applyLinearGradient = (source, effect) => {
   validateSource(source);
 
-  const settings = getSettings(effect);
-
-  const width = source.width;
-  const height = source.height;
-
-  const opacity =
-    getNumber(settings.opacity, 50, 0, 100) / 100;
-
-  if (opacity === 0) {
-    return source;
-  }
-
-  const angleDegrees = getNumber(
-    settings.angle,
-    45,
-    -3600,
-    3600
-  );
-
-  const angle = angleDegrees * Math.PI / 180;
-
-  const centerX = width / 2;
-  const centerY = height / 2;
-
-  const length =
-    Math.abs(width * Math.cos(angle)) +
-    Math.abs(height * Math.sin(angle));
-
-  const dx = Math.cos(angle) * length / 2;
-  const dy = Math.sin(angle) * length / 2;
-
-  const gradientCanvas = createCanvas(width, height);
-  const gradientCtx = getContext(gradientCanvas);
-
-  const color1 = getSafeColor(
-    gradientCtx,
-    settings.color1,
-    "#39b86b"
-  );
-
-  const color2 = getSafeColor(
-    gradientCtx,
-    settings.color2,
-    "#15251c"
-  );
-
-  const gradient = gradientCtx.createLinearGradient(
-    centerX - dx,
-    centerY - dy,
-    centerX + dx,
-    centerY + dy
-  );
-
-  gradient.addColorStop(0, color1);
-  gradient.addColorStop(1, color2);
-
-  gradientCtx.fillStyle = gradient;
-  gradientCtx.fillRect(0, 0, width, height);
-
-  maskGradientWithSource(gradientCanvas, source);
-
-  return compositeGradient(
+  return applyLinearGradientInternal(
     source,
-    gradientCanvas,
-    opacity
+    getSettings(effect),
+    50
   );
 };
 
@@ -418,7 +411,11 @@ export const applyRadialGradient = (source, effect) => {
     maxRadius * scale
   );
 
-  const gradientCanvas = createCanvas(width, height);
+  const gradientCanvas = createGradientCanvas(
+    width,
+    height
+  );
+
   const gradientCtx = getContext(gradientCanvas);
 
   const color1 = getSafeColor(
@@ -447,8 +444,6 @@ export const applyRadialGradient = (source, effect) => {
 
   gradientCtx.fillStyle = gradient;
   gradientCtx.fillRect(0, 0, width, height);
-
-  maskGradientWithSource(gradientCanvas, source);
 
   return compositeGradient(
     source,

@@ -44,6 +44,39 @@ import {
 } from "./effects";
 
 // ========================================
+// CONSTANTS
+// ========================================
+
+const DEFAULT_MAX_PREVIEW_DIMENSION = 800;
+const MIN_PREVIEW_DIMENSION = 100;
+
+const PIXEL_EFFECT_TYPES = new Set([
+  "brightness-contrast",
+  "exposure-gamma",
+  "hue-shift",
+  "color-tune",
+  "saturation-vibrance",
+  "invert",
+  "grayscale",
+  "monochrome",
+  "duotone",
+  "color-balance",
+  "color-temperature",
+  "colorize",
+  "highlights-shadows",
+  "posterize",
+  "gradient-map",
+  "palette-map",
+  "spectral-map",
+  "hot-color",
+  "replace-color",
+  "solid-color",
+  "spot-color",
+  "vintage",
+  "threshold"
+]);
+
+// ========================================
 // CANVAS VALIDATION
 // ========================================
 
@@ -79,6 +112,43 @@ const getImageDimensions = (image) => {
 };
 
 // ========================================
+// EFFECT VALIDATION
+// ========================================
+
+const isPixelEffect = (effect) => {
+  return Boolean(
+    effect &&
+    typeof effect === "object" &&
+    !Array.isArray(effect) &&
+    PIXEL_EFFECT_TYPES.has(effect.type)
+  );
+};
+
+const getActiveEffects = (effects) => {
+  if (!Array.isArray(effects)) {
+    return [];
+  }
+
+  const activeEffects = [];
+
+  for (let i = 0; i < effects.length; i++) {
+    const effect = effects[i];
+
+    if (
+      effect &&
+      typeof effect === "object" &&
+      !Array.isArray(effect) &&
+      effect.enabled === true &&
+      typeof effect.type === "string"
+    ) {
+      activeEffects.push(effect);
+    }
+  }
+
+  return activeEffects;
+};
+
+// ========================================
 // ADJUSTMENT VALIDATION
 // ========================================
 
@@ -88,137 +158,7 @@ const getAdjustmentValue = (value) => {
   return Number.isFinite(number) ? number : 0;
 };
 
-// ========================================
-// PIXEL EFFECT TYPES
-// ========================================
-
-const PIXEL_EFFECT_TYPES = new Set([
-  "brightness-contrast",
-  "exposure-gamma",
-  "hue-shift",
-  "color-tune",
-  "saturation-vibrance",
-  "invert",
-  "grayscale",
-  "monochrome",
-  "duotone",
-  "color-balance",
-  "color-temperature",
-  "colorize",
-  "highlights-shadows",
-  "posterize",
-  "gradient-map",
-  "palette-map",
-  "spectral-map",
-  "hot-color",
-  "replace-color",
-  "solid-color",
-  "spot-color",
-  "vintage",
-  "threshold"
-]);
-
-const isPixelEffect = (effect) => {
-  return Boolean(
-    effect &&
-    typeof effect === "object" &&
-    PIXEL_EFFECT_TYPES.has(effect.type)
-  );
-};
-
-// ========================================
-// OPTIMIZED PIXEL EFFECT PROCESSING
-// ========================================
-
-const applyPixelEffects = (canvas, effects) => {
-  if (!isValidCanvas(canvas)) return canvas;
-
-  if (!Array.isArray(effects) || effects.length === 0) {
-    return canvas;
-  }
-
-  try {
-    const preparedEffects = preparePixelEffects(effects);
-
-    if (
-      !Array.isArray(preparedEffects) ||
-      preparedEffects.length === 0
-    ) {
-      return canvas;
-    }
-
-    const context = canvas.getContext("2d", {
-      willReadFrequently: true
-    });
-
-    if (!context) return canvas;
-
-    const width = canvas.width;
-    const height = canvas.height;
-
-    const imageData = context.getImageData(
-      0,
-      0,
-      width,
-      height
-    );
-
-    const pixels = imageData.data;
-
-    // Process RGB channels while preserving alpha.
-    for (let i = 0; i < pixels.length; i += 4) {
-      let r = pixels[i];
-      let g = pixels[i + 1];
-      let b = pixels[i + 2];
-
-      for (let j = 0; j < preparedEffects.length; j++) {
-        const result = processPreparedPixel(
-          r,
-          g,
-          b,
-          preparedEffects[j]
-        );
-
-        if (
-          !Array.isArray(result) ||
-          result.length < 3 ||
-          !Number.isFinite(result[0]) ||
-          !Number.isFinite(result[1]) ||
-          !Number.isFinite(result[2])
-        ) {
-          continue;
-        }
-
-        r = clamp(result[0]);
-        g = clamp(result[1]);
-        b = clamp(result[2]);
-      }
-
-      pixels[i] = r;
-      pixels[i + 1] = g;
-      pixels[i + 2] = b;
-    }
-
-    context.putImageData(imageData, 0, 0);
-
-    return canvas;
-  } catch (error) {
-    console.warn("Pixel processing failed:", error);
-    return canvas;
-  }
-};
-
-// ========================================
-// ADJUSTMENT EFFECTS
-// ========================================
-
-
-// ========================================
-// ADJUSTMENT EFFECTS
-// ========================================
-
 const normalizeAdjustments = (adjustments) => {
-  // Normal format used by Editor.jsx.
   if (
     adjustments &&
     typeof adjustments === "object" &&
@@ -227,14 +167,12 @@ const normalizeAdjustments = (adjustments) => {
     return adjustments;
   }
 
-  // Empty arrays can occur when older crop logic resets adjustments.
-  if (Array.isArray(adjustments) && adjustments.length === 0) {
-    return {};
-  }
-
-  // Invalid or unsupported data should not break rendering.
   return {};
 };
+
+// ========================================
+// CREATE ADJUSTMENT EFFECTS
+// ========================================
 
 const createAdjustmentEffects = (adjustments) => {
   const normalized = normalizeAdjustments(adjustments);
@@ -256,6 +194,8 @@ const createAdjustmentEffects = (adjustments) => {
     });
   }
 
+  // Keep brightness and contrast separate
+  // to preserve their original processing order.
   if (brightness !== 0) {
     effects.push({
       type: "brightness-contrast",
@@ -289,9 +229,109 @@ const createAdjustmentEffects = (adjustments) => {
   return effects;
 };
 
+// ========================================
+// PIXEL EFFECT PROCESSING
+// ========================================
+
+const applyPixelEffects = (canvas, effects) => {
+  if (
+    !isValidCanvas(canvas) ||
+    !Array.isArray(effects) ||
+    effects.length === 0
+  ) {
+    return canvas;
+  }
+
+  let preparedEffects;
+
+  try {
+    preparedEffects = preparePixelEffects(effects);
+  } catch (error) {
+    console.warn("Unable to prepare pixel effects:", error);
+    return canvas;
+  }
+
+  if (
+    !Array.isArray(preparedEffects) ||
+    preparedEffects.length === 0
+  ) {
+    return canvas;
+  }
+
+  try {
+    const context = canvas.getContext("2d", {
+      willReadFrequently: true
+    });
+
+    if (!context) return canvas;
+
+    const width = canvas.width;
+    const height = canvas.height;
+
+    const imageData = context.getImageData(
+      0,
+      0,
+      width,
+      height
+    );
+
+    const pixels = imageData.data;
+
+    // One reusable buffer for the entire render.
+    const output = new Float64Array(3);
+
+    const effectCount = preparedEffects.length;
+
+    for (let i = 0; i < pixels.length; i += 4) {
+      let r = pixels[i];
+      let g = pixels[i + 1];
+      let b = pixels[i + 2];
+
+      for (let j = 0; j < effectCount; j++) {
+        processPreparedPixel(
+          r,
+          g,
+          b,
+          preparedEffects[j],
+          output
+        );
+
+        const nextR = output[0];
+        const nextG = output[1];
+        const nextB = output[2];
+
+        // Ignore invalid output without corrupting
+        // the previous valid pixel values.
+        if (
+          !Number.isFinite(nextR) ||
+          !Number.isFinite(nextG) ||
+          !Number.isFinite(nextB)
+        ) {
+          continue;
+        }
+
+        r = clamp(nextR);
+        g = clamp(nextG);
+        b = clamp(nextB);
+      }
+
+      pixels[i] = r;
+      pixels[i + 1] = g;
+      pixels[i + 2] = b;
+    }
+
+    context.putImageData(imageData, 0, 0);
+
+    return canvas;
+
+  } catch (error) {
+    console.warn("Pixel processing failed:", error);
+    return canvas;
+  }
+};
 
 // ========================================
-// RUN NON-PIXEL EFFECTS
+// NON-PIXEL EFFECT DISPATCHER
 // ========================================
 
 const runEffect = (canvas, effect) => {
@@ -405,6 +445,83 @@ const runEffect = (canvas, effect) => {
 };
 
 // ========================================
+// PROCESS CONSECUTIVE PIXEL EFFECTS
+// ========================================
+
+const processPixelEffectBatch = (
+  canvas,
+  effects,
+  startIndex
+) => {
+  const batch = [];
+
+  let index = startIndex;
+
+  while (
+    index < effects.length &&
+    isPixelEffect(effects[index])
+  ) {
+    batch.push(effects[index]);
+    index++;
+  }
+
+  return {
+    canvas: batch.length > 0
+      ? applyPixelEffects(canvas, batch)
+      : canvas,
+    nextIndex: index
+  };
+};
+
+// ========================================
+// PREVIEW DIMENSIONS
+// ========================================
+
+const getRenderDimensions = (
+  originalWidth,
+  originalHeight,
+  options
+) => {
+  const preview = options?.preview === true;
+
+  if (!preview) {
+    return {
+      width: originalWidth,
+      height: originalHeight
+    };
+  }
+
+  const requestedMaxDimension = Number(
+    options?.maxDimension
+  );
+
+  const maxDimension =
+    Number.isFinite(requestedMaxDimension) &&
+    requestedMaxDimension >= MIN_PREVIEW_DIMENSION
+      ? Math.floor(requestedMaxDimension)
+      : DEFAULT_MAX_PREVIEW_DIMENSION;
+
+  const scale = Math.min(
+    1,
+    maxDimension / Math.max(
+      originalWidth,
+      originalHeight
+    )
+  );
+
+  return {
+    width: Math.max(
+      1,
+      Math.round(originalWidth * scale)
+    ),
+    height: Math.max(
+      1,
+      Math.round(originalHeight * scale)
+    )
+  };
+};
+
+// ========================================
 // MAIN EFFECT RENDERER
 // ========================================
 
@@ -415,6 +532,10 @@ export const renderLayerWithEffects = (
   options = {}
 ) => {
   try {
+    // ====================================
+    // VALIDATE SOURCE IMAGE
+    // ====================================
+
     const dimensions = getImageDimensions(image);
 
     if (!dimensions) {
@@ -427,41 +548,16 @@ export const renderLayerWithEffects = (
     } = dimensions;
 
     // ====================================
-    // PREVIEW RESOLUTION
+    // CALCULATE RENDER DIMENSIONS
     // ====================================
 
-    const preview = options?.preview === true;
-
-    const requestedMaxDimension = Number(
-      options?.maxDimension
-    );
-
-    const maxDimension =
-      Number.isFinite(requestedMaxDimension) &&
-      requestedMaxDimension >= 100
-        ? Math.floor(requestedMaxDimension)
-        : 800;
-
-    let scale = 1;
-
-    if (preview) {
-      scale = Math.min(
-        1,
-        maxDimension / Math.max(
-          originalWidth,
-          originalHeight
-        )
-      );
-    }
-
-    const imageWidth = Math.max(
-      1,
-      Math.round(originalWidth * scale)
-    );
-
-    const imageHeight = Math.max(
-      1,
-      Math.round(originalHeight * scale)
+    const {
+      width: imageWidth,
+      height: imageHeight
+    } = getRenderDimensions(
+      originalWidth,
+      originalHeight,
+      options
     );
 
     // ====================================
@@ -494,81 +590,51 @@ export const renderLayerWithEffects = (
     );
 
     // ====================================
-    // VALIDATE ENABLED EFFECTS
+    // PREPARE ACTIVE EFFECTS
     // ====================================
 
-    const activeEffects = Array.isArray(effects)
-      ? effects.filter(
-          (effect) =>
-            effect &&
-            typeof effect === "object" &&
-            !Array.isArray(effect) &&
-            effect.enabled === true &&
-            typeof effect.type === "string"
-        )
-      : [];
+    const activeEffects = getActiveEffects(effects);
 
     // ====================================
-    // COMBINE ADJUSTMENTS AND PIXEL EFFECTS
+    // APPLY ADJUSTMENTS
     // ====================================
 
     const adjustmentEffects =
       createAdjustmentEffects(adjustments);
 
-    const initialPixelEffects = [
-      ...adjustmentEffects
-    ];
-
-    let effectIndex = 0;
-
-    while (
-      effectIndex < activeEffects.length &&
-      isPixelEffect(activeEffects[effectIndex])
-    ) {
-      initialPixelEffects.push(
-        activeEffects[effectIndex]
-      );
-
-      effectIndex++;
-    }
-
-    if (initialPixelEffects.length > 0) {
+    if (adjustmentEffects.length > 0) {
       canvas = applyPixelEffects(
         canvas,
-        initialPixelEffects
+        adjustmentEffects
       );
     }
 
     // ====================================
-    // PROCESS REMAINING EFFECTS IN ORDER
+    // APPLY USER EFFECTS IN ORDER
     // ====================================
+
+    let effectIndex = 0;
 
     while (effectIndex < activeEffects.length) {
       const effect = activeEffects[effectIndex];
 
-      // Combine consecutive pixel effects.
+      // Consecutive pixel effects can share
+      // a single ImageData read/write pass.
       if (isPixelEffect(effect)) {
-        const pixelEffectBatch = [];
-
-        while (
-          effectIndex < activeEffects.length &&
-          isPixelEffect(activeEffects[effectIndex])
-        ) {
-          pixelEffectBatch.push(
-            activeEffects[effectIndex]
-          );
-
-          effectIndex++;
-        }
-
-        canvas = applyPixelEffects(
+        const result = processPixelEffectBatch(
           canvas,
-          pixelEffectBatch
+          activeEffects,
+          effectIndex
         );
+
+        canvas = result.canvas;
+        effectIndex = result.nextIndex;
 
         continue;
       }
 
+      // Non-pixel effects remain in their
+      // original position in the effect stack.
       const previousCanvas = canvas;
 
       try {
@@ -601,11 +667,10 @@ export const renderLayerWithEffects = (
     // FINAL VALIDATION
     // ====================================
 
-    if (!isValidCanvas(canvas)) {
-      return null;
-    }
+    return isValidCanvas(canvas)
+      ? canvas
+      : null;
 
-    return canvas;
   } catch (error) {
     console.error(
       "Image effect rendering failed:",

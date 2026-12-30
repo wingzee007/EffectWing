@@ -1,7 +1,6 @@
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
-import LoadingScreen from "./components/common/LoadingScreen";
 import Home from "./pages/Home";
 import Editor from "./pages/Editor";
 import CreateProject from "./components/project/CreateProject";
@@ -9,23 +8,47 @@ import CreateProject from "./components/project/CreateProject";
 import {
   saveProject,
   getProject,
-  getAllProjects
+  getAllProjectMetadata
 } from "./utils/projectStorage";
 
+// ========================================
+// SAFE LOCAL STORAGE
+// ========================================
+
+const getRecentProjects = () => {
+  try {
+    const stored = localStorage.getItem(
+      "effectWingRecentProjects"
+    );
+
+    const parsed = stored ? JSON.parse(stored) : [];
+
+    return Array.isArray(parsed) ? parsed : [];
+  } catch (error) {
+    console.warn(
+      "Unable to read recent projects:",
+      error
+    );
+
+    return [];
+  }
+};
+
+// ========================================
+// MAIN APP
+// ========================================
+
 function App() {
-  const [loading, setLoading] = useState(true);
-  const [showCreateProject, setShowCreateProject] = useState(false);
-  const [activeProject, setActiveProject] = useState(null);
+  const [showCreateProject, setShowCreateProject] =
+    useState(false);
 
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setLoading(false);
-    }, 2000);
+  const [activeProject, setActiveProject] =
+    useState(null);
 
-    return () => clearTimeout(timer);
-  }, []);
+  // ========================================
+  // UPDATE RECENT PROJECTS
+  // ========================================
 
-  // Keep only lightweight project information in localStorage
   const updateRecentProjects = (project) => {
     const recent = {
       id: project.id,
@@ -37,118 +60,157 @@ function App() {
       updatedAt: project.updatedAt
     };
 
-    const existing = JSON.parse(
-      localStorage.getItem("effectWingRecentProjects") || "[]"
-    );
+    const existing = getRecentProjects();
 
     const updated = [
       recent,
-      ...existing.filter(item => item.id !== project.id)
+      ...existing.filter(
+        (item) => item.id !== project.id
+      )
     ].slice(0, 15);
 
-    localStorage.setItem(
-      "effectWingRecentProjects",
-      JSON.stringify(updated)
-    );
+    try {
+      localStorage.setItem(
+        "effectWingRecentProjects",
+        JSON.stringify(updated)
+      );
+    } catch (error) {
+      console.warn(
+        "Unable to update recent projects:",
+        error
+      );
+    }
   };
 
-  // Create a new project
+  // ========================================
+  // CREATE PROJECT
+  // ========================================
 
-const handleCreateProject = async (project) => {
-  try {
-    const existingProjects = await getAllProjects();
+  const handleCreateProject = async (project) => {
+    try {
+      // Load lightweight metadata only.
+      const existingProjects =
+        await getAllProjectMetadata();
 
-    const recentProjects = JSON.parse(
-      localStorage.getItem("effectWingRecentProjects") || "[]"
-    );
+      const recentProjects = getRecentProjects();
 
-    const allProjects = [
-      ...existingProjects,
-      ...recentProjects
-    ];
+      const usedNames = new Set([
+        ...existingProjects,
+        ...recentProjects
+      ]
+        .map((item) => item.name?.trim())
+        .filter(Boolean));
 
-    let finalName = project.name?.trim();
+      let finalName = project.name?.trim();
 
-    if (!finalName) {
-      const usedNames = allProjects
-        .map(item => item.name)
-        .filter(Boolean);
+      if (!finalName) {
+        let number = 1;
 
-      let number = 1;
+        while (
+          usedNames.has(
+            `Untitled Project ${number}`
+          )
+        ) {
+          number++;
+        }
 
-      while (usedNames.includes(`Untitled Project ${number}`)) {
-        number++;
+        finalName = `Untitled Project ${number}`;
       }
 
-      finalName = `Untitled Project ${number}`;
+      const newProject = {
+        ...project,
+        name: finalName,
+        layers: [],
+        selectedLayer: null,
+        version: 1
+      };
+
+      await saveProject(newProject);
+
+      updateRecentProjects(newProject);
+
+      setShowCreateProject(false);
+      setActiveProject(newProject);
+
+    } catch (error) {
+      console.error(
+        "Unable to create project:",
+        error
+      );
+
+      alert(
+        "Unable to save project. Please try again."
+      );
     }
+  };
 
-    const newProject = {
-      ...project,
-      name: finalName,
-      layers: [],
-      selectedLayer: null,
-      version: 1
-    };
+  // ========================================
+  // OPEN PROJECT
+  // ========================================
 
-    await saveProject(newProject);
-    updateRecentProjects(newProject);
-
-    setShowCreateProject(false);
-    setActiveProject(newProject);
-
-  } catch (error) {
-    console.error("Unable to create project:", error);
-    alert("Unable to save project. Please try again.");
-  }
-};
-
-
-  // Open a complete project from IndexedDB
   const handleOpenProject = async (projectId) => {
     try {
       const savedProject = await getProject(projectId);
 
       if (!savedProject) {
-        alert("Project not found. It may have been deleted.");
+        alert(
+          "Project not found. It may have been deleted."
+        );
+
         return;
       }
 
       setActiveProject(savedProject);
+
     } catch (error) {
-      console.error("Unable to open project:", error);
-      alert("Unable to open project. Please try again.");
+      console.error(
+        "Unable to open project:",
+        error
+      );
+
+      alert(
+        "Unable to open project. Please try again."
+      );
     }
   };
 
-  // Return to Home after saving in Editor
+  // ========================================
+  // RETURN TO HOME
+  // ========================================
+
   const handleBack = () => {
     setActiveProject(null);
   };
 
-  if (loading) {
-    return <LoadingScreen />;
-  }
+  // ========================================
+  // MAIN APPLICATION
+  // ========================================
 
   return (
     <div className="app">
       {activeProject ? (
-<Editor
-  key={activeProject.id}
-  project={activeProject}
-  onBack={handleBack}
-/>
+        <Editor
+          key={activeProject.id}
+          project={activeProject}
+          onBack={handleBack}
+        />
       ) : (
         <>
           <Home
-            onCreateProject={() => setShowCreateProject(true)}
+            onCreateProject={() =>
+              setShowCreateProject(true)
+            }
             onOpenProject={handleOpenProject}
-            onViewAll={() => console.log("View All clicked")}
+            onViewAll={() =>
+              console.log("View All clicked")
+            }
           />
 
           <CreateProject
             isOpen={showCreateProject}
-            onClose={() => setShowCreateProject(false)}
+            onClose={() =>
+              setShowCreateProject(false)
+            }
             onCreateProject={handleCreateProject}
           />
         </>

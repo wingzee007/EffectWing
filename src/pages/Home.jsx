@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 
 import {
   deleteProject,
-  getAllProjects
+  getAllProjectMetadata
 } from '../utils/projectStorage';
 
 import {
@@ -16,102 +16,166 @@ import {
   MoreVertical
 } from 'lucide-react';
 
+const RECENT_PROJECT_LIMIT = 10;
+const RECENT_STORAGE_KEY = 'effectWingRecentProjects';
+
+function getProjectTimestamp(project) {
+  const value = project.updatedAt || project.createdAt;
+
+  if (!value) return 0;
+
+  const timestamp = new Date(value).getTime();
+
+  return Number.isFinite(timestamp) ? timestamp : 0;
+}
+
 function Home({ onCreateProject, onViewAll, onOpenProject }) {
   const [projects, setProjects] = useState([]);
   const [activeMenu, setActiveMenu] = useState(null);
-  // Load recent projects from localStorage
-useEffect(() => {
-  const loadRecentProjects = async () => {
+  const [deletingProjectId, setDeletingProjectId] = useState(null);
+
+  // ========================================
+  // SAVE RECENT PROJECT METADATA
+  // ========================================
+
+  const updateRecentStorage = (recentProjects) => {
     try {
-      const allProjects = await getAllProjects();
-
-      const sortedProjects = allProjects
-        .sort((a, b) => {
-          return (
-            new Date(b.updatedAt || b.createdAt).getTime() -
-            new Date(a.updatedAt || a.createdAt).getTime()
-          );
-        });
-
-const recentProjects = sortedProjects
-  .slice(0, 10)
-  .map((project) => ({
-    id: project.id,
-    name: project.name,
-    width: project.width,
-    height: project.height,
-    thumbnail: project.thumbnail || null,
-    createdAt: project.createdAt,
-    updatedAt: project.updatedAt
-  }));
-
-setProjects(recentProjects);
-
-localStorage.setItem(
-  'effectWingRecentProjects',
-  JSON.stringify(recentProjects)
-);
-
-    } catch (error) {
-      console.error(
-        'Unable to load recent projects:',
-        error
+      localStorage.setItem(
+        RECENT_STORAGE_KEY,
+        JSON.stringify(recentProjects)
       );
-
-      setProjects([]);
+    } catch (error) {
+      console.warn('Unable to update recent projects:', error);
     }
   };
 
-  loadRecentProjects();
-}, []);
+  // ========================================
+  // LOAD RECENT PROJECTS
+  // ========================================
 
-  // Open project when its card is clicked
- const handleProjectClick = (projectId) => {
-  if (onOpenProject) {
-    onOpenProject(projectId);
-  } else {
-    console.error("onOpenProject is missing!");
-  }
-};
+  useEffect(() => {
+    let cancelled = false;
 
-// Delete a project
+    const loadRecentProjects = async () => {
+      try {
+        const metadata = await getAllProjectMetadata();
+
+        if (cancelled) return;
+
+        const recentProjects = (Array.isArray(metadata) ? metadata : [])
+          .slice()
+          .sort(
+            (a, b) =>
+              getProjectTimestamp(b) - getProjectTimestamp(a)
+          )
+          .slice(0, RECENT_PROJECT_LIMIT)
+          .map((project) => ({
+            id: project.id,
+            name: project.name || 'Untitled Project',
+            width: project.width || 1080,
+            height: project.height || 1920,
+            thumbnail: project.thumbnail || null,
+            createdAt: project.createdAt,
+            updatedAt: project.updatedAt
+          }));
+
+        setProjects(recentProjects);
+        updateRecentStorage(recentProjects);
+
+      } catch (error) {
+        console.error('Unable to load recent projects:', error);
+
+        if (!cancelled) {
+          setProjects([]);
+        }
+      }
+    };
+
+    loadRecentProjects();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // ========================================
+  // OPEN PROJECT
+  // ========================================
+
+  const handleProjectClick = (projectId) => {
+    if (deletingProjectId) return;
+
+    if (typeof onOpenProject === 'function') {
+      onOpenProject(projectId);
+    } else {
+      console.error('onOpenProject is missing!');
+    }
+  };
+
+  // ========================================
+  // DELETE PROJECT
+  // ========================================
+
   const handleDeleteProject = async (event, project) => {
-  event.stopPropagation();
+    event.stopPropagation();
 
-  const confirmed = window.confirm(
-    `Are you sure you want to delete "${project.name || 'Untitled Project'}"?`
-  );
+    if (deletingProjectId) return;
 
-  if (!confirmed) return;
-
-  try {
-    await deleteProject(project.id);
-
-    const updatedProjects = projects.filter(
-      (item) => item.id !== project.id
+    const confirmed = window.confirm(
+      `Are you sure you want to delete "${project.name || 'Untitled Project'}"?`
     );
 
-    setProjects(updatedProjects);
+    if (!confirmed) {
+      setActiveMenu(null);
+      return;
+    }
 
-    localStorage.setItem(
-      'effectWingRecentProjects',
-      JSON.stringify(updatedProjects)
-    );
+    setDeletingProjectId(project.id);
 
-    setActiveMenu(null);
+    try {
+      await deleteProject(project.id);
 
-  } catch (error) {
-    console.error('Unable to delete project:', error);
-    alert('Unable to delete project. Please try again.');
-  }
-};
-  // Keyboard accessibility
+      setProjects((currentProjects) => {
+        const updatedProjects = currentProjects.filter(
+          (item) => item.id !== project.id
+        );
+
+        updateRecentStorage(updatedProjects);
+
+        return updatedProjects;
+      });
+
+      setActiveMenu(null);
+
+    } catch (error) {
+      console.error('Unable to delete project:', error);
+
+      window.alert(
+        'Unable to delete project. Please try again.'
+      );
+
+    } finally {
+      setDeletingProjectId(null);
+    }
+  };
+
+  // ========================================
+  // KEYBOARD ACCESSIBILITY
+  // ========================================
+
   const handleProjectKeyDown = (event, projectId) => {
+    // Ignore keyboard events originating from nested buttons.
+    if (event.target !== event.currentTarget) return;
+
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
       handleProjectClick(projectId);
     }
   };
+
+  // ========================================
+  // RENDER
+  // ========================================
 
   return (
     <div className="home-page">
@@ -144,107 +208,128 @@ localStorage.setItem(
       <section className="recent-projects">
 
         {projects.length > 0 ? (
-          projects.map((project) => (
-            <div
-              className="project-card"
-              key={project.id}
-              role="button"
-              tabIndex={0}
-              aria-label={`Open ${project.name || 'Untitled Project'}`}
-              onClick={() => handleProjectClick(project.id)}
-              onKeyDown={(event) =>
-                handleProjectKeyDown(event, project.id)
-              }
-            >
+          projects.map((project) => {
+            const isDeleting = deletingProjectId === project.id;
 
-              <div className="project-thumbnail">
-                {project.thumbnail ? (
-                  <img
-                    src={project.thumbnail}
-                    alt={project.name}
-                  />
-                ) : (
-                  <Images size={36} />
-                )}
+            return (
+              <div
+                className="project-card"
+                key={project.id}
+                role="button"
+                tabIndex={isDeleting ? -1 : 0}
+                aria-disabled={isDeleting}
+                aria-label={`Open ${project.name}`}
+                onClick={() => handleProjectClick(project.id)}
+                onKeyDown={(event) =>
+                  handleProjectKeyDown(event, project.id)
+                }
+              >
+
+                <div className="project-thumbnail">
+                  {project.thumbnail ? (
+                    <img
+                      src={project.thumbnail}
+                      alt={project.name}
+                      loading="lazy"
+                      decoding="async"
+                      draggable={false}
+                    />
+                  ) : (
+                    <Images size={36} />
+                  )}
+                </div>
+
+                <div className="project-info">
+                  <h3>{project.name}</h3>
+
+                  <p>
+                    <Maximize size={14} />
+                    {project.width} × {project.height}
+                  </p>
+
+                  <p>
+                    <Folder size={14} />
+                    Project
+                  </p>
+                </div>
+
+                <div className="project-menu-wrapper">
+                  <button
+                    className="project-menu-btn"
+                    aria-label={`Options for ${project.name}`}
+                    aria-expanded={activeMenu === project.id}
+                    aria-haspopup="true"
+                    disabled={isDeleting}
+                    onClick={(event) => {
+                      event.stopPropagation();
+
+                      setActiveMenu((current) =>
+                        current === project.id
+                          ? null
+                          : project.id
+                      );
+                    }}
+                  >
+                    <MoreVertical size={20} />
+                  </button>
+
+                  {activeMenu === project.id && (
+                    <div
+                      className="project-dropdown"
+                      onClick={(event) =>
+                        event.stopPropagation()
+                      }
+                    >
+                      <button
+                        className="project-delete-btn"
+                        disabled={isDeleting}
+                        onClick={(event) =>
+                          handleDeleteProject(event, project)
+                        }
+                      >
+                        {isDeleting ? 'Deleting...' : 'Delete project'}
+                      </button>
+                    </div>
+                  )}
+                </div>
+
               </div>
-
-              <div className="project-info">
-                <h3>{project.name || 'Untitled Project'}</h3>
-
-                <p>
-                  <Maximize size={14} />
-                  {project.width || 1080} × {project.height || 1920}
-                </p>
-
-                <p>
-                  <Folder size={14} />
-                  Project
-                </p>
-              </div>
-
-              <div className="project-menu-wrapper">
-            <button
-              className="project-menu-btn"
-              aria-label="Project options"
-              onClick={(event) => {
-                event.stopPropagation();
-
-                setActiveMenu((current) =>
-                  current === project.id ? null : project.id
-                );
-              }}
-            >
-              <MoreVertical size={20} />
-            </button>
-
-  {activeMenu === project.id && (
-    <div
-      className="project-dropdown"
-      onClick={(event) => event.stopPropagation()}
-    >
-      <button
-        className="project-delete-btn"
-        onClick={(event) =>
-          handleDeleteProject(event, project)
-        }
-      >
-        Delete project
-      </button>
-    </div>
-  )}
-</div>
-
-            </div>
-          ))
+            );
+          })
         ) : (
           <div className="empty-projects">
             <Images size={42} />
+
             <p>No recent projects yet</p>
-            <span>Create your first project to get started.</span>
+
+            <span>
+              Create your first project to get started.
+            </span>
           </div>
         )}
 
       </section>
 
-     {/* Bottom Navigation */}
-<nav className="bottom-navigation">
+      {/* Bottom Navigation */}
+      <nav className="bottom-navigation">
 
-  <button
-    className="nav-item active"
-    aria-label="Home"
-  >
-    <HomeIcon size={23} />
-  </button>
+        <button
+          className="nav-item active"
+          aria-label="Home"
+        >
+          <HomeIcon size={23} />
+        </button>
 
-  <button
-    className="nav-create-btn"
-    onClick={onCreateProject}
-    aria-label="Create new project"
-  >
-    <Plus size={32} />
-  </button>
+        <button
+          className="nav-create-btn"
+          onClick={onCreateProject}
+          aria-label="Create new project"
+        >
+          <Plus size={32} />
+        </button>
 
-</nav>
+      </nav>
+
     </div>
   );
 }

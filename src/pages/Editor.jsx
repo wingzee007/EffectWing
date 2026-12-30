@@ -243,20 +243,20 @@ useEffect(() => {
 
 
 // ========================================
-// HISTORY CLEANUP
-// ========================================
-
-// ========================================
 // EDITOR CLEANUP
 // ========================================
 
 useEffect(() => {
-  const transformFrame = transformFrameRef.current;
-
   return () => {
-    if (transformFrame !== null) {
-      cancelAnimationFrame(transformFrame);
+    const frameId = transformFrameRef.current;
+
+    if (frameId !== null) {
+      cancelAnimationFrame(frameId);
     }
+
+    transformFrameRef.current = null;
+    pendingTransformRef.current = null;
+    interactionRef.current = null;
   };
 }, []);
 
@@ -396,7 +396,6 @@ const {
 });
 
 const {
-  history,
   handleUndo,
   handleRedo
 } = useEditorHistory({
@@ -446,26 +445,33 @@ const resetZoom = () => {
 // AUTOMATIC PROJECT SAVE
 // ========================================
 
+const autosaveTimerRef = useRef(null);
+
 useEffect(() => {
   if (!project?.id) return;
 
-  const timeoutId = setTimeout(() => {
+  if (autosaveTimerRef.current !== null) {
+    clearTimeout(autosaveTimerRef.current);
+  }
+
+  autosaveTimerRef.current = setTimeout(() => {
+    autosaveTimerRef.current = null;
+
     saveProject({
       ...project,
       layers,
       selectedLayer
     }).catch((error) => {
-      console.error(
-        "Automatic project save failed:",
-        error
-      );
+      console.error("Automatic project save failed:", error);
     });
-  }, 700);
+  }, 1500);
 
   return () => {
-    clearTimeout(timeoutId);
+    if (autosaveTimerRef.current !== null) {
+      clearTimeout(autosaveTimerRef.current);
+      autosaveTimerRef.current = null;
+    }
   };
-
 }, [project, layers, selectedLayer]);
 
 
@@ -612,43 +618,52 @@ const handles = [
   ["w", "0%", "50%"]
 ];
 
-
-// Fit selected image inside canvas
 const handleFitImage = () => {
-  if (
-    !activeLayer ||
-    activeLayer.type === "text" ||
-    !activeLayer.src ||
-    !Number.isFinite(activeLayer.naturalWidth) ||
-    !Number.isFinite(activeLayer.naturalHeight) ||
-    activeLayer.naturalWidth <= 0 ||
-    activeLayer.naturalHeight <= 0
-  ) {
-    return;
-  }
+  if (!selectedLayer) return;
 
-  setLayers((previous) =>
-    previous.map((layer) => {
-      if (layer.id !== selectedLayer) return layer;
+  setLayers((previous) => {
+    const index = previous.findIndex(
+      (layer) => layer.id === selectedLayer
+    );
 
-      const scale = Math.min(
-        canvasWidth / layer.naturalWidth,
-        canvasHeight / layer.naturalHeight
-      );
+    if (index === -1) return previous;
 
-      const width = layer.naturalWidth * scale;
-      const height = layer.naturalHeight * scale;
+    const layer = previous[index];
 
-      return {
-        ...layer,
-        width,
-        height,
-        x: (canvasWidth - width) / 2,
-        y: (canvasHeight - height) / 2,
-        rotation: 0
-      };
-    })
-  );
+    if (
+      !layer ||
+      layer.type === "text" ||
+      !layer.src ||
+      !Number.isFinite(layer.naturalWidth) ||
+      !Number.isFinite(layer.naturalHeight) ||
+      layer.naturalWidth <= 0 ||
+      layer.naturalHeight <= 0
+    ) {
+      return previous;
+    }
+
+    const scale = Math.min(
+      canvasWidth / layer.naturalWidth,
+      canvasHeight / layer.naturalHeight
+    );
+
+    const width = layer.naturalWidth * scale;
+    const height = layer.naturalHeight * scale;
+
+    const updatedLayer = {
+      ...layer,
+      width,
+      height,
+      x: (canvasWidth - width) / 2,
+      y: (canvasHeight - height) / 2,
+      rotation: 0
+    };
+
+    const next = [...previous];
+    next[index] = updatedLayer;
+
+    return next;
+  });
 };
 
 
@@ -721,6 +736,11 @@ const canvasStage = (
 );
 
 const handleBack = async () => {
+  if (autosaveTimerRef.current !== null) {
+    clearTimeout(autosaveTimerRef.current);
+    autosaveTimerRef.current = null;
+  }
+
   try {
     await saveProject({
       ...project,
@@ -732,11 +752,10 @@ const handleBack = async () => {
   } catch (error) {
     console.error("Unable to save project:", error);
 
-    alert(
-      "Project could not be saved. Please try again."
-    );
+    alert("Project could not be saved. Please try again.");
   }
 };
+
 return (
   <div className="editor-page">
 

@@ -12,8 +12,14 @@
   flex-direction: column;
   overflow: hidden;
   background: #101310;
-  color: #ffffff;
+  color: #fff;
   font-family: Arial, sans-serif;
+  box-sizing: border-box;
+}
+
+.editor-page *,
+.editor-page *::before,
+.editor-page *::after {
   box-sizing: border-box;
 }
 
@@ -27,15 +33,12 @@
   min-width: 0;
   height: 62px;
   padding: 0 18px;
-
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-
   background: #080b09;
   border-bottom: 1px solid #29332c;
-  box-sizing: border-box;
   z-index: 10;
 }
 
@@ -51,6 +54,7 @@
 }
 
 .editor-project-info h2 {
+  min-width: 0;
   margin: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -58,6 +62,7 @@
 }
 
 .editor-header-actions {
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -72,26 +77,24 @@
   width: 100%;
   min-width: 0;
   min-height: 0;
-
   display: grid;
-
   grid-template-columns:
     minmax(0, 1fr)
     minmax(300px, 340px);
-
   grid-template-rows:
     minmax(0, 1fr)
     minmax(82px, 108px);
-
   grid-template-areas:
     "canvas editor"
     "layers layers";
-
   gap: 0;
-
   overflow: hidden;
   background: #101310;
-  box-sizing: border-box;
+}
+
+.editor-workspace.panel-closed {
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-areas: "canvas editor";
 }
 
 /* =========================================
@@ -100,25 +103,18 @@
 
 .canvas-container {
   grid-area: canvas;
-
   position: relative;
   min-width: 0;
   min-height: 0;
-
   display: flex;
   align-items: center;
   justify-content: center;
-
   padding: 14px;
   overflow: hidden;
-
   background-color: #101310;
-
   background-image:
     radial-gradient(#29332c 0.8px, transparent 0.8px);
-
   background-size: 18px 18px;
-  box-sizing: border-box;
 }
 
 /* =========================================
@@ -130,15 +126,13 @@
   flex: 0 1 auto;
   width: auto;
   height: 100%;
-
   aspect-ratio: var(--canvas-ratio);
-
   max-width: 100%;
   max-height: 100%;
-
+  min-width: 0;
+  min-height: 0;
   margin: auto;
   transform-origin: center center;
-  box-sizing: border-box;
   overflow: visible;
 }
 
@@ -148,42 +142,39 @@
   height: 100%;
   max-width: 100%;
   max-height: 100%;
-
   object-fit: fill;
   user-select: none;
+  -webkit-user-select: none;
 }
+
+/* =========================================
+   CANVAS ZOOM CONTROLS
+========================================= */
 
 .canvas-zoom-controls {
   position: absolute;
   top: 12px;
   right: 12px;
-  z-index: 5;
-
+  z-index: 15;
   display: flex;
   align-items: center;
   gap: 6px;
-
   padding: 5px;
-
-  background: rgba(8, 11, 9, 0.92);
+  background: rgba(8, 11, 9, 0.95);
   border: 1px solid #29332c;
   border-radius: 10px;
-  backdrop-filter: blur(8px);
 }
 
 .canvas-zoom-controls button {
   display: flex;
   align-items: center;
   justify-content: center;
-
   min-width: 32px;
   min-height: 32px;
-
   border: none;
   border-radius: 6px;
-
   background: transparent;
-  color: #ffffff;
+  color: #fff;
   cursor: pointer;
 }
 
@@ -192,14 +183,17 @@
   color: #35d98a;
 }
 
+/* =========================================
+   SELECTION AND TRANSFORM HANDLES
+========================================= */
+
 .selection-overlay {
   position: absolute;
   z-index: 10;
-
   border: 1px solid #35d98a;
-  box-sizing: border-box;
-
   touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
   cursor: move;
   pointer-events: auto;
 }
@@ -207,40 +201,60 @@
 .transform-handle {
   position: absolute;
   z-index: 11;
-
-  width: 10px;
-  height: 10px;
-
-  background: #ffffff;
+  width: 12px;
+  height: 12px;
+  background: #fff;
   border: 2px solid #35d98a;
   border-radius: 50%;
-
   transform: translate(-50%, -50%);
-  box-sizing: border-box;
-
   pointer-events: auto;
   touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.transform-handle::after {
+  content: "";
+  position: absolute;
+  width: 38px;
+  height: 38px;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
 }
 
 .transform-rotate-handle {
   position: absolute;
   z-index: 12;
-
-  top: -28px;
+  top: -30px;
   left: 50%;
-
-  width: 12px;
-  height: 12px;
-
+  width: 15px;
+  height: 15px;
   background: #35d98a;
-  border: 2px solid #ffffff;
+  border: 2px solid #fff;
   border-radius: 50%;
-
   transform: translateX(-50%);
-
   cursor: grab;
   pointer-events: auto;
   touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.transform-rotate-handle::after {
+  content: "";
+  position: absolute;
+  width: 42px;
+  height: 42px;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+}
+
+.transform-rotate-handle:active {
+  cursor: grabbing;
 }
 
 /* =========================================
@@ -250,17 +264,12 @@
 .transform-dock,
 .text-panel {
   grid-area: editor;
-
   width: 100%;
   height: 100%;
   min-width: 0;
   min-height: 0;
-
-  border-top: none;
   border-left: 1px solid #29332c;
-
   overflow-x: hidden;
-  box-sizing: border-box;
 }
 
 /* =========================================
@@ -269,35 +278,11 @@
 
 .timeline-layer-panel {
   grid-area: layers;
-
   width: 100%;
   min-width: 0;
   min-height: 0;
-
   border-top: 1px solid #29332c;
-
   overflow: hidden;
-  box-sizing: border-box;
-}
-
-/* =========================================
-   WORKSPACE WITHOUT LAYER PANEL
-========================================= */
-
-.editor-workspace.panel-closed {
-  grid-template-rows: minmax(0, 1fr);
-
-  grid-template-areas:
-    "canvas editor";
-}
-
-.editor-workspace.panel-closed .canvas-container {
-  grid-area: canvas;
-}
-
-.editor-workspace.panel-closed .transform-dock,
-.editor-workspace.panel-closed .text-panel {
-  grid-area: editor;
 }
 
 /* =========================================
@@ -306,26 +291,20 @@
 
 .editor-toolbar {
   flex: 0 0 66px;
-
   width: 100%;
   min-width: 0;
   height: 66px;
-
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-
   padding: 6px 12px;
-
   background: #080b09;
   border-top: 1px solid #29332c;
-
   overflow-x: auto;
   overflow-y: hidden;
-
   scrollbar-width: none;
-  box-sizing: border-box;
+  -webkit-overflow-scrolling: touch;
   z-index: 10;
 }
 
@@ -337,20 +316,19 @@
   flex: 0 1 100px;
   min-width: 64px;
   min-height: 44px;
-
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-
   border: 1px solid transparent;
   border-radius: 9px;
-
   background: transparent;
   color: #a0aaa3;
-
   cursor: pointer;
-  transition: 0.2s ease;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease,
+    border-color 0.15s ease;
 }
 
 .editor-toolbar button:hover,
@@ -380,9 +358,19 @@
   width: 100%;
   min-width: 0;
   min-height: 0;
-
   overflow: hidden;
-  box-sizing: border-box;
+}
+
+/* =========================================
+   TOUCH INTERACTION
+========================================= */
+
+.move-pad,
+.scale-swipe,
+.rotation-dial {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 /* =========================================
@@ -390,7 +378,6 @@
 ========================================= */
 
 @media (min-width: 601px) and (max-width: 1000px) {
-
   .editor-header {
     flex-basis: 58px;
     height: 58px;
@@ -399,12 +386,10 @@
 
   .editor-workspace {
     grid-template-columns: minmax(0, 1fr);
-
     grid-template-rows:
       minmax(220px, 1fr)
       minmax(190px, 34%)
       minmax(76px, 96px);
-
     grid-template-areas:
       "canvas"
       "editor"
@@ -415,7 +400,6 @@
     grid-template-rows:
       minmax(220px, 1fr)
       minmax(190px, 34%);
-
     grid-template-areas:
       "canvas"
       "editor";
@@ -442,11 +426,9 @@
 ========================================= */
 
 @media (max-width: 600px) {
-
   .editor-header {
     flex: 0 0 54px;
     height: 54px;
-
     padding: 0 10px;
     gap: 6px;
   }
@@ -465,12 +447,10 @@
 
   .editor-workspace {
     grid-template-columns: minmax(0, 1fr);
-
     grid-template-rows:
       minmax(150px, 1fr)
       minmax(145px, 34dvh)
       minmax(70px, 78px);
-
     grid-template-areas:
       "canvas"
       "editor"
@@ -481,14 +461,18 @@
     grid-template-rows:
       minmax(150px, 1fr)
       minmax(145px, 34dvh);
-
     grid-template-areas:
       "canvas"
       "editor";
   }
 
   .canvas-container {
-    padding: 6px;
+    padding: 10px;
+  }
+
+  .canvas-stage {
+    max-width: 100%;
+    max-height: 100%;
   }
 
   .canvas-zoom-controls {
@@ -503,14 +487,8 @@
     min-height: 29px;
   }
 
-  .transform-handle {
-    width: 12px;
-    height: 12px;
-  }
-
-  .transform-rotate-handle {
-    width: 14px;
-    height: 14px;
+  .selection-overlay {
+    border-width: 1.5px;
   }
 
   .transform-dock,
@@ -522,10 +500,8 @@
   .editor-toolbar {
     flex: 0 0 66px;
     height: 66px;
-
     justify-content: flex-start;
     gap: 4px;
-
     padding: 5px 6px;
   }
 
@@ -533,10 +509,8 @@
     flex: 0 0 66px;
     min-width: 66px;
     min-height: 48px;
-
     flex-direction: column;
     gap: 3px;
-
     font-size: 10px;
   }
 }
@@ -546,7 +520,6 @@
 ========================================= */
 
 @media (max-width: 360px) {
-
   .editor-header {
     padding: 0 7px;
   }
@@ -568,6 +541,15 @@
       minmax(135px, 34dvh);
   }
 
+  .canvas-container {
+    padding: 8px;
+  }
+
+  .canvas-zoom-controls button {
+    min-width: 27px;
+    min-height: 27px;
+  }
+
   .editor-toolbar button {
     flex-basis: 60px;
     min-width: 60px;
@@ -579,13 +561,18 @@
 ========================================= */
 
 @media (max-height: 500px) and (max-width: 900px) {
-
   .editor-header {
     flex-basis: 46px;
     height: 46px;
   }
 
- @media (max-width: 600px) {
+  .editor-toolbar {
+    flex-basis: 54px;
+    height: 54px;
+  }
+}
+
+@media (max-height: 500px) and (max-width: 600px) {
   .editor-workspace {
     grid-template-rows:
       minmax(150px, 1fr)
@@ -600,167 +587,12 @@
   }
 }
 
-  .editor-toolbar {
-    flex-basis: 54px;
-    height: 54px;
-  }
-}
-
 /* =========================================
-   TRANSFORM HANDLES - TOUCH IMPROVEMENTS
+   ACCESSIBILITY
 ========================================= */
 
-.selection-overlay {
-  touch-action: none;
-  user-select: none;
-  -webkit-user-select: none;
-}
-
-.transform-handle {
-  width: 12px;
-  height: 12px;
-}
-
-/* Larger invisible touch area around each handle */
-.transform-handle::after {
-  content: "";
-  position: absolute;
-  width: 32px;
-  height: 32px;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  border-radius: 50%;
-}
-
-.transform-rotate-handle {
-  width: 14px;
-  height: 14px;
-}
-
-.transform-rotate-handle::after {
-  content: "";
-  position: absolute;
-  width: 36px;
-  height: 36px;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  border-radius: 50%;
-}
-
-.transform-handle,
-.transform-rotate-handle {
-  touch-action: none;
-  user-select: none;
-  -webkit-user-select: none;
-}
-
-.transform-rotate-handle:active {
-  cursor: grabbing;
-}
-
-/* Prevent accidental browser gestures on editor drag controls */
-.move-pad,
-.scale-swipe,
-.rotation-dial {
-  touch-action: none;
-  user-select: none;
-  -webkit-user-select: none;
-}
-
-/* =========================================
-   MOBILE CANVAS SPACE
-========================================= */
-
-@media (max-width: 600px) {
-  .canvas-container {
-    padding: 10px;
-  }
-
-  .canvas-stage {
-    max-width: 100%;
-    max-height: 100%;
-  }
-
-  .selection-overlay {
-    border-width: 1.5px;
-  }
-
-  .transform-handle {
-    width: 13px;
-    height: 13px;
-  }
-
-  .transform-rotate-handle {
-    width: 15px;
-    height: 15px;
-    top: -30px;
-  }
-
-  .canvas-zoom-controls {
-    z-index: 15;
-  }
-}
-
-/* Small phone screens */
-@media (max-width: 360px) {
-  .canvas-container {
-    padding: 8px;
-  }
-
-  .canvas-zoom-controls button {
-    min-width: 27px;
-    min-height: 27px;
-  }
-}
-
-/* Improved touch interaction */
-.transform-handle,
-.transform-rotate-handle {
-  touch-action: none;
-  user-select: none;
-  -webkit-user-select: none;
-}
-
-/* Larger invisible touch area */
-.transform-handle::after {
-  content: "";
-  position: absolute;
-  width: 38px;
-  height: 38px;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  border-radius: 50%;
-}
-
-/* Rotation touch area */
-.transform-rotate-handle::after {
-  content: "";
-  position: absolute;
-  width: 42px;
-  height: 42px;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  border-radius: 50%;
-}
-
-.selection-overlay {
-  touch-action: none;
-  user-select: none;
-  -webkit-user-select: none;
-}
-
-@media (max-width: 600px) {
-  .transform-handle {
-    width: 13px;
-    height: 13px;
-  }
-
-  .transform-rotate-handle {
-    width: 15px;
-    height: 15px;
+@media (prefers-reduced-motion: reduce) {
+  .editor-toolbar button {
+    transition: none;
   }
 }

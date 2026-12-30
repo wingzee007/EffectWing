@@ -1,193 +1,345 @@
 
 const DB_NAME = "EffectWingDB";
-const DB_VERSION = 1;
+const DB_VERSION = 2;
+
 const STORE_NAME = "projects";
+const METADATA_STORE_NAME = "projectMetadata";
 
 let dbPromise = null;
 
-// Open or create the database
+// ========================================
+// PROJECT METADATA
+// ========================================
+
+const createProjectMetadata = (project) => ({
+  id: project.id,
+  name: project.name || "Untitled Project",
+  width: project.width || 1080,
+  height: project.height || 1920,
+  thumbnail: project.thumbnail || null,
+  createdAt: project.createdAt || null,
+  updatedAt: project.updatedAt || null
+});
+
+// ========================================
+// DATABASE CONNECTION
+// ========================================
+
 const openDatabase = () => {
-  if (dbPromise) return dbPromise;
+  if (dbPromise) {
+    return dbPromise;
+  }
 
   dbPromise = new Promise((resolve, reject) => {
-    const request = indexedDB.open(DB_NAME, DB_VERSION);
+    const request = indexedDB.open(
+      DB_NAME,
+      DB_VERSION
+    );
 
     request.onupgradeneeded = (event) => {
       const db = event.target.result;
+      const transaction = event.target.transaction;
 
       if (!db.objectStoreNames.contains(STORE_NAME)) {
         db.createObjectStore(STORE_NAME, {
           keyPath: "id"
         });
       }
+
+      let metadataStore;
+
+      if (!db.objectStoreNames.contains(METADATA_STORE_NAME)) {
+        metadataStore = db.createObjectStore(
+          METADATA_STORE_NAME,
+          {
+            keyPath: "id"
+          }
+        );
+      } else {
+        metadataStore = transaction.objectStore(
+          METADATA_STORE_NAME
+        );
+      }
+
+      // Migrate existing project metadata.
+      const projectStore = transaction.objectStore(
+        STORE_NAME
+      );
+
+      const cursorRequest = projectStore.openCursor();
+
+      cursorRequest.onsuccess = (cursorEvent) => {
+        const cursor = cursorEvent.target.result;
+
+        if (!cursor) {
+          return;
+        }
+
+        const project = cursor.value;
+
+        if (
+          project &&
+          typeof project.id === "string" &&
+          project.id
+        ) {
+          metadataStore.put(
+            createProjectMetadata(project)
+          );
+        }
+
+        cursor.continue();
+      };
     };
 
     request.onsuccess = () => {
-  const db = request.result;
+      const db = request.result;
 
-  db.onclose = () => {
-    dbPromise = null;
-  };
+      db.onclose = () => {
+        dbPromise = null;
+      };
 
-  db.onerror = () => {
-    console.error("IndexedDB connection error:", db.error);
-  };
+      db.onversionchange = () => {
+        db.close();
+        dbPromise = null;
+      };
 
-  resolve(db);
-};
+      db.onerror = () => {
+        console.error(
+          "IndexedDB connection error:",
+          db.error
+        );
+      };
+
+      resolve(db);
+    };
 
     request.onerror = () => {
       dbPromise = null;
-      reject(request.error);
+
+      reject(
+        request.error ||
+        new Error("Unable to open project database.")
+      );
+    };
+
+    request.onblocked = () => {
+      console.warn(
+        "Database upgrade is blocked by another open connection."
+      );
     };
   });
 
   return dbPromise;
 };
 
-// Save or update a project
+// ========================================
+// TRANSACTION HELPER
+// ========================================
+
+const runTransaction = async (
+  storeNames,
+  mode,
+  operation,
+  errorMessage
+) => {
+  const db = await openDatabase();
+
+  return new Promise((resolve, reject) => {
+    let transaction;
+
+    try {
+      transaction = db.transaction(
+        storeNames,
+        mode
+      );
+
+      const result = operation(transaction);
+
+      transaction.oncomplete = () => {
+        resolve(result);
+      };
+
+      transaction.onerror = () => {
+        reject(
+          transaction.error ||
+          new Error(errorMessage)
+        );
+      };
+
+      transaction.onabort = () => {
+        reject(
+          transaction.error ||
+          new Error(errorMessage)
+        );
+      };
+    } catch (error) {
+      reject(error);
+    }
+  });
+};
+
+// ========================================
+// SAVE PROJECT
+// ========================================
+
 export const saveProject = async (project) => {
-  if (!project || typeof project.id !== "string" || !project.id.trim()) {
-    throw new Error("Cannot save project: Invalid project ID.");
+  if (
+    !project ||
+    typeof project.id !== "string" ||
+    !project.id.trim()
+  ) {
+    throw new Error(
+      "Cannot save project: Invalid project ID."
+    );
   }
 
-  const db = await openDatabase();
+  const updatedProject = {
+    ...project,
+    updatedAt: new Date().toISOString()
+  };
 
-  return new Promise((resolve, reject) => {
-    const transaction = db.transaction(
-      STORE_NAME,
-      "readwrite"
-    );
-
-    transaction.objectStore(STORE_NAME).put({
-      ...project,
-      updatedAt: new Date().toISOString()
-    });
-
-transaction.oncomplete = () => resolve(true);
-
-transaction.onerror = () => {
-  reject(
-    transaction.error ||
-    new Error("Failed to save project.")
+  const metadata = createProjectMetadata(
+    updatedProject
   );
-};
 
-transaction.onabort = () => {
-  reject(
-    transaction.error ||
-    new Error("Project save was aborted.")
+  await runTransaction(
+    [STORE_NAME, METADATA_STORE_NAME],
+    "readwrite",
+    (transaction) => {
+      transaction.objectStore(STORE_NAME).put(
+        updatedProject
+      );
+
+      transaction.objectStore(
+        METADATA_STORE_NAME
+      ).put(metadata);
+
+      return true;
+    },
+    "Failed to save project."
   );
-};
-  });
+
+  return true;
 };
 
+// ========================================
+// GET ONE PROJECT
+// ========================================
 
-// Retrieve one project
 export const getProject = async (projectId) => {
-  const db = await openDatabase();
+  return runTransaction(
+    STORE_NAME,
+    "readonly",
+    (transaction) => {
+      const request = transaction
+        .objectStore(STORE_NAME)
+        .get(projectId);
 
-  return new Promise((resolve, reject) => {
-    const transaction = db.transaction(
-      STORE_NAME,
-      "readonly"
-    );
+      let result = null;
 
-    const request = transaction
-      .objectStore(STORE_NAME)
-      .get(projectId);
+      request.onsuccess = () => {
+        result = request.result || null;
+      };
 
-    request.onsuccess = () => {
-      resolve(request.result || null);
-    };
-
-    request.onerror = () => {
-      reject(
-        request.error ||
-        new Error("Failed to retrieve project.")
-      );
-    };
-
-    transaction.onabort = () => {
-      reject(
-        transaction.error ||
-        new Error("Project retrieval was aborted.")
-      );
-    };
-  });
+      return {
+        get value() {
+          return result;
+        }
+      };
+    },
+    "Failed to retrieve project."
+  ).then((result) => result.value);
 };
 
-// Retrieve all saved projects
-// Retrieve all saved projects
+// ========================================
+// GET ALL PROJECT METADATA
+// ========================================
+
+export const getAllProjectMetadata = async () => {
+  return runTransaction(
+    METADATA_STORE_NAME,
+    "readonly",
+    (transaction) => {
+      const request = transaction
+        .objectStore(METADATA_STORE_NAME)
+        .getAll();
+
+      let result = [];
+
+      request.onsuccess = () => {
+        result = request.result || [];
+      };
+
+      return {
+        get value() {
+          return result;
+        }
+      };
+    },
+    "Failed to retrieve project metadata."
+  ).then((result) => result.value);
+};
+
+// ========================================
+// GET ALL FULL PROJECTS
+// Compatibility function
+// ========================================
+
 export const getAllProjects = async () => {
-  const db = await openDatabase();
+  return runTransaction(
+    STORE_NAME,
+    "readonly",
+    (transaction) => {
+      const request = transaction
+        .objectStore(STORE_NAME)
+        .getAll();
 
-  return new Promise((resolve, reject) => {
-    const transaction = db.transaction(
-      STORE_NAME,
-      "readonly"
-    );
+      let result = [];
 
-    const request = transaction
-      .objectStore(STORE_NAME)
-      .getAll();
+      request.onsuccess = () => {
+        result = request.result || [];
+      };
 
-    request.onsuccess = () => {
-      resolve(request.result || []);
-    };
-
-    request.onerror = () => {
-      reject(
-        request.error ||
-        new Error("Failed to retrieve projects.")
-      );
-    };
-
-    transaction.onabort = () => {
-      reject(
-        transaction.error ||
-        new Error("Project retrieval was aborted.")
-      );
-    };
-  });
+      return {
+        get value() {
+          return result;
+        }
+      };
+    },
+    "Failed to retrieve projects."
+  ).then((result) => result.value);
 };
 
-// Delete a project
-// Delete a project
+// ========================================
+// DELETE PROJECT
+// ========================================
+
 export const deleteProject = async (projectId) => {
   if (
     typeof projectId !== "string" ||
     !projectId.trim()
   ) {
-    throw new Error("Cannot delete project: Invalid project ID.");
+    throw new Error(
+      "Cannot delete project: Invalid project ID."
+    );
   }
 
-  const db = await openDatabase();
-
-  return new Promise((resolve, reject) => {
-    const transaction = db.transaction(
-      STORE_NAME,
-      "readwrite"
-    );
-
-    transaction.objectStore(STORE_NAME).delete(projectId);
-
-    transaction.oncomplete = () => {
-      resolve(true);
-    };
-
-    transaction.onerror = () => {
-      reject(
-        transaction.error ||
-        new Error("Failed to delete project.")
+  await runTransaction(
+    [STORE_NAME, METADATA_STORE_NAME],
+    "readwrite",
+    (transaction) => {
+      transaction.objectStore(STORE_NAME).delete(
+        projectId
       );
-    };
 
-    transaction.onabort = () => {
-      reject(
-        transaction.error ||
-        new Error("Project deletion was aborted.")
-      );
-    };
-  });
+      transaction.objectStore(
+        METADATA_STORE_NAME
+      ).delete(projectId);
+
+      return true;
+    },
+    "Failed to delete project."
+  );
+
+  return true;
 };

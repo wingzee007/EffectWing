@@ -1,9 +1,19 @@
 
-* {
+/* =====================================
+   EFFECT WING - GLOBAL RESET
+===================================== */
+
+*,
+*::before,
+*::after {
   margin: 0;
   padding: 0;
   box-sizing: border-box;
 }
+
+/* =====================================
+   ROOT ELEMENTS
+===================================== */
 
 html,
 body,
@@ -12,8 +22,41 @@ body,
   min-height: 100%;
 }
 
-body {
+html {
   background: #050505;
+  overflow-x: clip;
+}
+
+body {
+  min-width: 320px;
+  min-height: 100vh;
+  min-height: 100dvh;
+
+  background: #050505;
+  color: #ffffff;
+
   font-family: Arial, Helvetica, sans-serif;
-  overflow-x: hidden;
+
+  overflow-x: clip;
+}
+
+/* =====================================
+   MEDIA DEFAULTS
+===================================== */
+
+img,
+canvas,
+video {
+  max-width: 100%;
+}
+
+/* =====================================
+   ACCESSIBILITY
+===================================== */
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
 }

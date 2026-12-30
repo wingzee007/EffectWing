@@ -63,6 +63,29 @@ const getImageData = (source) => {
 };
 
 // ========================================
+// FAST DETERMINISTIC NOISE
+// ========================================
+
+// Integer hash replacing expensive Math.sin noise.
+// Returns a deterministic value between -1 and 1.
+
+const hashNoise = (x, y = 0, seed = 0) => {
+  let value =
+    Math.imul(x | 0, 374761393) +
+    Math.imul(y | 0, 668265263) +
+    Math.imul(seed | 0, 1442695041);
+
+  value = Math.imul(
+    value ^ (value >>> 13),
+    1274126177
+  );
+
+  value ^= value >>> 16;
+
+  return (value >>> 0) / 2147483647.5 - 1;
+};
+
+// ========================================
 // ADD NOISE
 // ========================================
 
@@ -92,30 +115,25 @@ export const applyAddNoise = (canvas, effect) => {
   const pixels = imageData.data;
   const strength = amount * 1.27;
 
-  // Deterministic noise for each pixel.
-  const noiseAt = (value) => {
-    const result = Math.sin(value * 12.9898) * 43758.5453;
-    return (result - Math.floor(result)) * 2 - 1;
-  };
-
   try {
     for (let i = 0; i < pixels.length; i += 4) {
-      const pixelIndex = i / 4;
+      const pixelIndex = i >> 2;
 
-      const noise =
-        noiseAt(pixelIndex + 1) * strength;
+      const noise = monochrome
+        ? hashNoise(pixelIndex + 1) * strength
+        : 0;
 
       const redNoise = monochrome
         ? noise
-        : noiseAt(pixelIndex + 1001) * strength;
+        : hashNoise(pixelIndex + 1001) * strength;
 
       const greenNoise = monochrome
         ? noise
-        : noiseAt(pixelIndex + 2001) * strength;
+        : hashNoise(pixelIndex + 2001) * strength;
 
       const blueNoise = monochrome
         ? noise
-        : noiseAt(pixelIndex + 3001) * strength;
+        : hashNoise(pixelIndex + 3001) * strength;
 
       pixels[i] = clamp(
         pixels[i] + redNoise
@@ -128,8 +146,6 @@ export const applyAddNoise = (canvas, effect) => {
       pixels[i + 2] = clamp(
         pixels[i + 2] + blueNoise
       );
-
-      // Original alpha is preserved.
     }
 
     context.putImageData(imageData, 0, 0);
@@ -168,7 +184,12 @@ export const applyFilmGrain = (canvas, effect) => {
 
   if (!result) return canvas;
 
-  const { context, imageData, width, height } = result;
+  const {
+    context,
+    imageData,
+    width,
+    height
+  } = result;
 
   const pixels = imageData.data;
 
@@ -179,33 +200,15 @@ export const applyFilmGrain = (canvas, effect) => {
     Math.round(size / 12)
   );
 
-const noiseCache = new Map();
-
-const noiseAt = (x, y) => {
-  const key = `${x},${y}`;
-
-  if (noiseCache.has(key)) {
-    return noiseCache.get(key);
-  }
-
-  const value =
-    Math.sin(x * 12.9898 + y * 78.233) * 43758.5453;
-
-  const noise = (value - Math.floor(value)) * 2 - 1;
-
-  noiseCache.set(key, noise);
-
-  return noise;
-};
-
   try {
     for (let y = 0; y < height; y++) {
+      const grainY = Math.floor(y / blockSize);
+
       for (let x = 0; x < width; x++) {
         const grainX = Math.floor(x / blockSize);
-        const grainY = Math.floor(y / blockSize);
 
         const noise =
-          noiseAt(grainX, grainY) * strength;
+          hashNoise(grainX, grainY) * strength;
 
         const index = (y * width + x) * 4;
 
@@ -220,8 +223,6 @@ const noiseAt = (x, y) => {
         pixels[index + 2] = clamp(
           pixels[index + 2] + noise
         );
-
-        // Original alpha is preserved.
       }
     }
 
@@ -267,22 +268,22 @@ export const applyFilmEffect = (canvas, effect) => {
 
   if (!result) return canvas;
 
-  const { context, imageData, width, height } = result;
+  const {
+    context,
+    imageData,
+    width,
+    height
+  } = result;
 
   const pixels = imageData.data;
 
   const blockSize = grain > 0.5 ? 2 : 1;
-
-  const noiseAt = (x, y) => {
-    const value = Math.sin(
-      x * 12.9898 + y * 78.233
-    ) * 43758.5453;
-
-    return (value - Math.floor(value)) * 2 - 1;
-  };
+  const grainStrength = grain * 35 * intensity;
 
   try {
     for (let y = 0; y < height; y++) {
+      const grainY = Math.floor(y / blockSize);
+
       for (let x = 0; x < width; x++) {
         const index = (y * width + x) * 4;
 
@@ -300,31 +301,31 @@ export const applyFilmEffect = (canvas, effect) => {
         const fadedG = warmG + (128 - warmG) * fade;
         const fadedB = warmB + (128 - warmB) * fade;
 
-        // Film grain.
-        const noise = noiseAt(
-          Math.floor(x / blockSize),
-          Math.floor(y / blockSize)
-        ) * grain * 35;
+        // Deterministic film grain.
+        const noise = grain > 0
+          ? hashNoise(
+              Math.floor(x / blockSize),
+              grainY
+            ) * grainStrength
+          : 0;
 
         pixels[index] = clamp(
           originalR +
           (fadedR - originalR) * intensity +
-          noise * intensity
+          noise
         );
 
         pixels[index + 1] = clamp(
           originalG +
           (fadedG - originalG) * intensity +
-          noise * intensity
+          noise
         );
 
         pixels[index + 2] = clamp(
           originalB +
           (fadedB - originalB) * intensity +
-          noise * intensity
+          noise
         );
-
-        // Original alpha is preserved.
       }
     }
 
@@ -370,18 +371,18 @@ export const applyVHSEffect = (canvas, effect) => {
 
   if (!result) return canvas;
 
-  const { context, imageData, width, height } = result;
+  const {
+    context,
+    imageData,
+    width,
+    height
+  } = result;
 
-  const source = new Uint8ClampedArray(imageData.data);
   const pixels = imageData.data;
 
-  const noiseAt = (x, y) => {
-    const value = Math.sin(
-      x * 12.9898 + y * 78.233
-    ) * 43758.5453;
+  const source = new Uint8ClampedArray(pixels);
 
-    return (value - Math.floor(value)) * 2 - 1;
-  };
+  const noiseStrength = noiseAmount * 45;
 
   try {
     for (let y = 0; y < height; y++) {
@@ -403,8 +404,9 @@ export const applyVHSEffect = (canvas, effect) => {
         const sourceIndex =
           (y * width + sourceX) * 4;
 
-        const noise =
-          noiseAt(x, y) * noiseAmount * 45;
+        const noise = noiseStrength > 0
+          ? hashNoise(x, y) * noiseStrength
+          : 0;
 
         const originalR = source[index];
         const originalG = source[index + 1];
@@ -432,8 +434,6 @@ export const applyVHSEffect = (canvas, effect) => {
           originalB +
           (blue * scanline - originalB) * intensity
         );
-
-        // Original alpha is preserved.
       }
     }
 
@@ -467,42 +467,89 @@ export const applyNoiseReduction = (canvas, effect) => {
 
   if (!result) return canvas;
 
-  const { context, imageData, width, height } = result;
+  const {
+    context,
+    imageData,
+    width,
+    height
+  } = result;
 
-  const original = new Uint8ClampedArray(imageData.data);
   const pixels = imageData.data;
 
   try {
-    // Keep the original 3x3 averaging algorithm.
-    // Outer border pixels remain unchanged.
+    const pixelCount = width * height;
+
+    // Horizontal 3-pixel sums for RGB.
+    // Uint16 is sufficient because maximum sum is 765.
+    const horizontal = new Uint16Array(
+      pixelCount * 3
+    );
+
+    // ====================================
+    // HORIZONTAL PASS
+    // ====================================
+
     for (let y = 0; y < height; y++) {
-  for (let x = 0; x < width; x++) {
-        const index = (y * width + x) * 4;
+      const rowOffset = y * width;
+
+      for (let x = 0; x < width; x++) {
+        const leftX = x > 0 ? x - 1 : 0;
+        const rightX = x < width - 1 ? x + 1 : width - 1;
+
+        const centerIndex = (rowOffset + x) * 4;
+        const leftIndex = (rowOffset + leftX) * 4;
+        const rightIndex = (rowOffset + rightX) * 4;
+
+        const horizontalIndex = (rowOffset + x) * 3;
+
+        horizontal[horizontalIndex] =
+          pixels[leftIndex] +
+          pixels[centerIndex] +
+          pixels[rightIndex];
+
+        horizontal[horizontalIndex + 1] =
+          pixels[leftIndex + 1] +
+          pixels[centerIndex + 1] +
+          pixels[rightIndex + 1];
+
+        horizontal[horizontalIndex + 2] =
+          pixels[leftIndex + 2] +
+          pixels[centerIndex + 2] +
+          pixels[rightIndex + 2];
+      }
+    }
+
+    // ====================================
+    // VERTICAL PASS
+    // ====================================
+
+    for (let y = 0; y < height; y++) {
+      const topY = y > 0 ? y - 1 : 0;
+      const bottomY = y < height - 1 ? y + 1 : height - 1;
+
+      const rowOffset = y * width;
+      const topOffset = topY * width;
+      const bottomOffset = bottomY * width;
+
+      for (let x = 0; x < width; x++) {
+        const pixelIndex = (rowOffset + x) * 4;
+        const topIndex = (topOffset + x) * 3;
+        const centerIndex = (rowOffset + x) * 3;
+        const bottomIndex = (bottomOffset + x) * 3;
 
         for (let channel = 0; channel < 3; channel++) {
-          let total = 0;
+          const average = (
+            horizontal[topIndex + channel] +
+            horizontal[centerIndex + channel] +
+            horizontal[bottomIndex + channel]
+          ) / 9;
 
-          // Average surrounding 3x3 pixel area.
-          for (let dy = -1; dy <= 1; dy++) {
-            for (let dx = -1; dx <= 1; dx++) {
-              const neighborX = clamp(x + dx, 0, width - 1);
-              const neighborY = clamp(y + dy, 0, height - 1);
+          const original = pixels[pixelIndex + channel];
 
-              const neighborIndex =
-                (neighborY * width + neighborX) * 4 + channel;
-
-              total += original[neighborIndex];
-            }
-          }
-
-          const average = total / 9;
-
-          pixels[index + channel] =
-            original[index + channel] +
-            (average - original[index + channel]) * strength;
+          pixels[pixelIndex + channel] =
+            original +
+            (average - original) * strength;
         }
-
-        // Original alpha is preserved.
       }
     }
 

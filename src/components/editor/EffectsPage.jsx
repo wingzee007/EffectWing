@@ -53,6 +53,92 @@ const SEGMENT_COUNT = 20;
 const EFFECT_PREVIEW_IMAGE = `${import.meta.env.BASE_URL}brand/SCENE.jpg`;
 
 // ========================================
+// SHARED EFFECT PREVIEW CACHE
+// ========================================
+
+const previewImagePromises = new Map();
+const previewResultCache = new Map();
+const previewRenderPromises = new Map();
+
+const MAX_PREVIEW_CACHE = 72;
+
+function loadPreviewImage(src) {
+  if (previewImagePromises.has(src)) {
+    return previewImagePromises.get(src);
+  }
+
+  const promise = new Promise((resolve, reject) => {
+    const image = new Image();
+    image.decoding = "async";
+
+    image.onload = () => resolve(image);
+    image.onerror = () => reject(
+      new Error("Effect preview image failed to load.")
+    );
+
+    image.src = src;
+  });
+
+  previewImagePromises.set(src, promise);
+
+  promise.catch(() => {
+    previewImagePromises.delete(src);
+  });
+
+  return promise;
+}
+
+async function getRenderedEffectPreview(effect, src) {
+  const cacheKey = `${src}::${effect.type}`;
+
+  if (previewResultCache.has(cacheKey)) {
+    return previewResultCache.get(cacheKey);
+  }
+
+  if (previewRenderPromises.has(cacheKey)) {
+    return previewRenderPromises.get(cacheKey);
+  }
+
+  const renderPromise = (async () => {
+    const image = await loadPreviewImage(src);
+
+    const previewEffect = getEffectPreviewInstance(effect);
+
+    if (!previewEffect) return null;
+
+    const result = renderLayerWithEffects(
+      image,
+      [previewEffect],
+      {},
+      {
+        preview: true,
+        maxDimension: 240
+      }
+    );
+
+    if (!result) return null;
+
+    previewResultCache.set(cacheKey, result);
+
+    // Keep the cache bounded to avoid unlimited memory growth.
+    if (previewResultCache.size > MAX_PREVIEW_CACHE) {
+      const oldestKey = previewResultCache.keys().next().value;
+      previewResultCache.delete(oldestKey);
+    }
+
+    return result;
+  })();
+
+  previewRenderPromises.set(cacheKey, renderPromise);
+
+  try {
+    return await renderPromise;
+  } finally {
+    previewRenderPromises.delete(cacheKey);
+  }
+}
+
+// ========================================
 // EFFECT PREVIEW CONFIGURATION
 // ========================================
 
@@ -305,7 +391,6 @@ const getEffectPreviewInstance = (effect) => {
   return previewEffect;
 };
 
-
 // ========================================
 // EFFECTS PAGE
 // ========================================
@@ -313,80 +398,103 @@ const getEffectPreviewInstance = (effect) => {
 function EffectCardPreview({ effect, src }) {
   const canvasRef = useRef(null);
 
+  const effectType = effect.type;
+  const effectName = effect.name;
+
   useEffect(() => {
     let cancelled = false;
+    let started = false;
+    let observer = null;
 
-    const image = new Image();
-    image.decoding = "async";
+    const canvas = canvasRef.current;
 
-    image.onload = () => {
-      if (cancelled) return;
+    if (!canvas) return;
+
+    const renderPreview = async () => {
+      if (started || cancelled) return;
+
+      started = true;
 
       try {
-        // Get the effect's original default settings.
-const previewEffect = getEffectPreviewInstance(effect);
-
-        if (!previewEffect) return;
-
-        previewEffect.enabled = true;
-
-        // Use the actual editor effect renderer.
-        const result = renderLayerWithEffects(
-          image,
-          [previewEffect],
-          {},
+        const result = await getRenderedEffectPreview(
           {
-            preview: true,
-            maxDimension: 240
-          }
+            type: effectType,
+            name: effectName
+          },
+          src
         );
 
         if (cancelled || !result) return;
 
-        const canvas = canvasRef.current;
-        if (!canvas) return;
+        const targetCanvas = canvasRef.current;
 
-        canvas.width = result.width;
-        canvas.height = result.height;
+        if (!targetCanvas) return;
 
-        const context = canvas.getContext("2d");
+        if (
+          targetCanvas.width !== result.width ||
+          targetCanvas.height !== result.height
+        ) {
+          targetCanvas.width = result.width;
+          targetCanvas.height = result.height;
+        }
+
+        const context = targetCanvas.getContext("2d");
 
         if (!context) return;
 
         context.clearRect(
           0,
           0,
-          canvas.width,
-          canvas.height
+          targetCanvas.width,
+          targetCanvas.height
         );
 
         context.drawImage(result, 0, 0);
+
       } catch (error) {
-        console.warn(
-          `Effect preview failed: ${effect.type}`,
-          error
-        );
+        if (!cancelled) {
+          console.warn(
+            `Effect preview failed: ${effectType}`,
+            error
+          );
+        }
       }
     };
 
-    image.onerror = () => {
-      console.warn("Effect preview image failed to load.");
-    };
+    if ("IntersectionObserver" in window) {
+      observer = new IntersectionObserver(
+        (entries) => {
+          if (entries.some((entry) => entry.isIntersecting)) {
+            renderPreview();
+            observer?.disconnect();
+            observer = null;
+          }
+        },
+        {
+          root: null,
+          rootMargin: "160px",
+          threshold: 0.01
+        }
+      );
 
-    image.src = src;
+      observer.observe(canvas);
+    } else {
+      renderPreview();
+    }
 
     return () => {
       cancelled = true;
-      image.onload = null;
-      image.onerror = null;
+      observer?.disconnect();
+      observer = null;
     };
-  }, [effect.type, src]);
+
+  }, [effectType, effectName, src]);
 
   return (
     <canvas
       ref={canvasRef}
       className="effect-preview-canvas"
-      aria-label={`${effect.name} preview`}
+      aria-label={`${effectName} preview`}
     />
   );
 }
@@ -411,6 +519,30 @@ function EffectsPage({
   // ======================================
 // RESIZABLE EFFECTS PANEL
 // ======================================
+
+// ======================================
+// COLOR PICKER UPDATE THROTTLING
+// ======================================
+
+const colorUpdateTimersRef = useRef(new Map());
+const pendingColorUpdatesRef = useRef(new Map());
+const lastColorUpdateRef = useRef(new Map());
+
+useEffect(() => {
+  const timers = colorUpdateTimersRef.current;
+  const pendingUpdates = pendingColorUpdatesRef.current;
+  const lastUpdates = lastColorUpdateRef.current;
+
+  return () => {
+    timers.forEach((timer) => {
+      clearTimeout(timer);
+    });
+
+    timers.clear();
+    pendingUpdates.clear();
+    lastUpdates.clear();
+  };
+}, []);
 
 const [effectsPanelWidth, setEffectsPanelWidth] = useState(380);
 
@@ -570,6 +702,66 @@ const handleResizeKeyDown = (event) => {
   ) => {
     onUpdateEffect?.(effectId, settingKey, value);
   };
+
+  const flushColorUpdate = (updateKey) => {
+  const pending = pendingColorUpdatesRef.current.get(updateKey);
+
+  if (!pending) return;
+
+  const timer = colorUpdateTimersRef.current.get(updateKey);
+
+  if (timer) {
+    clearTimeout(timer);
+  }
+
+  colorUpdateTimersRef.current.delete(updateKey);
+  pendingColorUpdatesRef.current.delete(updateKey);
+
+  lastColorUpdateRef.current.set(
+    updateKey,
+    Date.now()
+  );
+
+  handleUpdateSetting(
+    pending.effectId,
+    pending.settingKey,
+    pending.value
+  );
+};
+
+const handleColorSettingChange = (
+  effectId,
+  settingKey,
+  value
+) => {
+  const updateKey = `${effectId}:${settingKey}`;
+  const now = Date.now();
+
+  pendingColorUpdatesRef.current.set(updateKey, {
+    effectId,
+    settingKey,
+    value
+  });
+
+  const lastUpdate =
+    lastColorUpdateRef.current.get(updateKey) || 0;
+
+  const elapsed = now - lastUpdate;
+  const throttleInterval = 80;
+
+  if (elapsed >= throttleInterval) {
+    flushColorUpdate(updateKey);
+    return;
+  }
+
+  if (!colorUpdateTimersRef.current.has(updateKey)) {
+    const timer = setTimeout(() => {
+      flushColorUpdate(updateKey);
+    }, throttleInterval - elapsed);
+
+    colorUpdateTimersRef.current.set(updateKey, timer);
+  }
+};
 
   const toggleExpanded = (effectId) => {
     setExpandedEffects((previous) => ({
@@ -766,128 +958,127 @@ const handleResizeKeyDown = (event) => {
   // SETTING CONTROLS
   // ======================================
 
-  const renderSettingControl = (
-    effect,
-    key,
-    control
-  ) => {
-    if (!control || typeof control !== "object") {
-      return null;
-    }
+ const renderSettingControl = (
+  effect,
+  key,
+  control
+) => {
+  if (!control || typeof control !== "object") {
+    return null;
+  }
 
-    const value = effect.settings?.[key];
+  const value = effect.settings?.[key];
 
-    switch (control.type) {
-      case "slider":
-        return renderSliderControl(
-          effect,
-          key,
-          control
-        );
+  switch (control.type) {
+    case "slider":
+      return renderSliderControl(effect, key, control);
 
-      case "color":
-        return (
-          <div
-            className="effect-setting-control"
-            key={key}
-          >
-            <div className="effect-setting-heading">
-              <span>{control.label || key}</span>
-            </div>
-
-            <input
-              className="effect-color-input"
-              type="color"
-              value={value || "#ffffff"}
-              onChange={(event) =>
-                handleUpdateSetting(
-                  effect.id,
-                  key,
-                  event.target.value
-                )
-              }
-            />
-          </div>
-        );
-
-      case "toggle":
-        return (
-          <div
-            className="effect-setting-control effect-setting-toggle"
-            key={key}
-          >
+    case "color":
+      return (
+        <div
+          className="effect-setting-control"
+          key={key}
+        >
+          <div className="effect-setting-heading">
             <span>{control.label || key}</span>
-
-            <button
-              type="button"
-              className={`effects-toggle ${
-                value ? "enabled" : ""
-              }`}
-              onClick={() =>
-                handleUpdateSetting(
-                  effect.id,
-                  key,
-                  !value
-                )
-              }
-              title={`Toggle ${control.label || key}`}
-              aria-label={`Toggle ${control.label || key}`}
-              aria-pressed={!!value}
-            >
-              <span />
-            </button>
           </div>
-        );
 
-      case "select":
-        return (
-          <div
-            className="effect-setting-control"
-            key={key}
+          <input
+            className="effect-color-input"
+            type="color"
+            value={value || "#ffffff"}
+            onChange={(event) =>
+              handleColorSettingChange(
+                effect.id,
+                key,
+                event.target.value
+              )
+            }
+            onBlur={() => {
+              flushColorUpdate(`${effect.id}:${key}`);
+            }}
+          />
+        </div>
+      );
+
+    case "toggle":
+      return (
+        <div
+          className="effect-setting-control effect-setting-toggle"
+          key={key}
+        >
+          <span>{control.label || key}</span>
+
+          <button
+            type="button"
+            className={`effects-toggle ${
+              value ? "enabled" : ""
+            }`}
+            onClick={() =>
+              handleUpdateSetting(
+                effect.id,
+                key,
+                !value
+              )
+            }
+            title={`Toggle ${control.label || key}`}
+            aria-label={`Toggle ${control.label || key}`}
+            aria-pressed={!!value}
           >
-            <div className="effect-setting-heading">
-              <span>{control.label || key}</span>
-            </div>
+            <span />
+          </button>
+        </div>
+      );
 
-            <select
-              className="effect-select-input"
-              value={value ?? ""}
-              onChange={(event) =>
-                handleUpdateSetting(
-                  effect.id,
-                  key,
-                  event.target.value
-                )
-              }
-            >
-              {(control.options || []).map((option) => {
-                const optionValue =
-                  typeof option === "object"
-                    ? option.value
-                    : option;
-
-                const optionLabel =
-                  typeof option === "object"
-                    ? option.label
-                    : option;
-
-                return (
-                  <option
-                    key={optionValue}
-                    value={optionValue}
-                  >
-                    {optionLabel}
-                  </option>
-                );
-              })}
-            </select>
+    case "select":
+      return (
+        <div
+          className="effect-setting-control"
+          key={key}
+        >
+          <div className="effect-setting-heading">
+            <span>{control.label || key}</span>
           </div>
-        );
 
-      default:
-        return null;
-    }
-  };
+          <select
+            className="effect-select-input"
+            value={value ?? ""}
+            onChange={(event) =>
+              handleUpdateSetting(
+                effect.id,
+                key,
+                event.target.value
+              )
+            }
+          >
+            {(control.options || []).map((option) => {
+              const optionValue =
+                typeof option === "object"
+                  ? option.value
+                  : option;
+
+              const optionLabel =
+                typeof option === "object"
+                  ? option.label
+                  : option;
+
+              return (
+                <option
+                  key={optionValue}
+                  value={optionValue}
+                >
+                  {optionLabel}
+                </option>
+              );
+            })}
+          </select>
+        </div>
+      );
+
+    default:
+      return null;
+  }
+};
 
   // ======================================
   // RENDER
