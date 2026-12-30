@@ -147,14 +147,19 @@ const prepareEffect = (effect) => {
       prepared.contrast = numberSetting(settings, "contrast", 0);
       break;
 
-    case "exposure-gamma":
-      prepared.exposure = Number(settings.exposure || 0);
-      prepared.gamma = Math.max(
-        0.1,
-        Number(settings.gamma || 1)
-      );
-      break;
+    case "exposure-gamma": {
+        const sliderValue = numberSetting(settings, "exposure", 0);
 
+        // Convert -100 to +100 into -2 to +2 exposure stops.
+        prepared.exposure = clamp(sliderValue / 50, -2, 2);
+
+        prepared.gamma = Math.max(
+          0.1,
+          numberSetting(settings, "gamma", 1)
+        );
+
+        break;
+      } 
     case "color-tune":
       prepared.hue = numberSetting(settings, "hue", 0);
       prepared.saturation = numberSetting(settings, "saturation", 0);

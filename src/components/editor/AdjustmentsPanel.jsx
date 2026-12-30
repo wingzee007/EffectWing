@@ -4,7 +4,9 @@ import {
   Contrast,
   Droplets,
   SlidersHorizontal,
-  RotateCcw
+  RotateCcw,
+  Minus,
+  Plus
 } from "lucide-react";
 
 import "../../styles/adjustments.css";
@@ -40,6 +42,8 @@ const adjustmentOptions = [
   }
 ];
 
+const DOT_COUNT = 21;
+
 function AdjustmentsPanel({
   adjustments = {},
   activeAdjustment = "exposure",
@@ -62,22 +66,37 @@ function AdjustmentsPanel({
       )
     : 0;
 
-  const handleSliderChange = (event) => {
-    const newValue = Number(event.target.value);
+  const activeDotIndex = Math.round(
+    ((value - activeOption.min) /
+      (activeOption.max - activeOption.min)) *
+      (DOT_COUNT - 1)
+  );
+
+  const updateValue = (newValue) => {
+    const nextValue = Math.min(
+      activeOption.max,
+      Math.max(activeOption.min, newValue)
+    );
 
     if (
-      Number.isFinite(newValue) &&
-      newValue !== value &&
+      nextValue !== value &&
       typeof onChange === "function"
     ) {
-      onChange(activeOption.id, newValue);
+      onChange(activeOption.id, nextValue);
     }
   };
 
   const handleReset = () => {
-    if (value !== 0 && typeof onChange === "function") {
-      onChange(activeOption.id, 0);
-    }
+    updateValue(0);
+  };
+
+  const handleSelectDot = (index) => {
+    const nextValue =
+      activeOption.min +
+      (index / (DOT_COUNT - 1)) *
+        (activeOption.max - activeOption.min);
+
+    updateValue(Math.round(nextValue));
   };
 
   return (
@@ -111,81 +130,127 @@ function AdjustmentsPanel({
 
         </div>
 
-        <div className="adjustment-slider-container">
+        {/* Dotted adjustment control */}
 
-          <span className="adjustment-slider-limit">-100</span>
+        <div className="adjustment-dotted-control">
 
-          <input
-            type="range"
-            className="adjustment-slider"
-            min={activeOption.min}
-            max={activeOption.max}
-            step={1}
-            value={value}
-            onChange={handleSliderChange}
-            aria-label={`${activeOption.label} adjustment`}
-          />
+          <button
+            type="button"
+            className="adjustment-step-btn"
+            onClick={() => updateValue(value - 1)}
+            disabled={value <= activeOption.min}
+            aria-label={`Decrease ${activeOption.label}`}
+          >
+            <Minus size={15} />
+          </button>
 
-          <span className="adjustment-slider-limit">+100</span>
+          <div
+            className="adjustment-dots"
+            role="group"
+            aria-label={`${activeOption.label} adjustment values`}
+          >
+            {Array.from(
+              { length: DOT_COUNT },
+              (_, index) => {
+                const dotValue =
+                  activeOption.min +
+                  (index / (DOT_COUNT - 1)) *
+                    (activeOption.max - activeOption.min);
+
+                const isActive = index <= activeDotIndex;
+
+                return (
+                  <button
+                    type="button"
+                    key={index}
+                    className={`adjustment-dot ${
+                      isActive ? "active" : ""
+                    }`}
+                    onClick={() => handleSelectDot(index)}
+                    aria-label={`${Math.round(dotValue)}`}
+                    aria-pressed={index === activeDotIndex}
+                  />
+                );
+              }
+            )}
+          </div>
+
+          <button
+            type="button"
+            className="adjustment-step-btn"
+            onClick={() => updateValue(value + 1)}
+            disabled={value >= activeOption.max}
+            aria-label={`Increase ${activeOption.label}`}
+          >
+            <Plus size={15} />
+          </button>
 
         </div>
 
-        <div className="adjustment-slider-center">
-          <span />
+        <div className="adjustment-dotted-limits">
+          <span>-100</span>
           <span>0</span>
-          <span />
+          <span>+100</span>
         </div>
 
       </div>
 
-      <div className="adjustment-options">
+      {/* Adjustment selection buttons */}
 
-        {adjustmentOptions.map((option) => {
-          const Icon = option.icon;
-          const isActive = activeOption.id === option.id;
+      <div
+        className="adjustment-options-scroll"
+        role="group"
+        aria-label="Adjustment options"
+      >
+        <div className="adjustment-options">
 
-          const optionValue = Number(
-            adjustments[option.id] ?? 0
-          );
+          {adjustmentOptions.map((option) => {
+            const Icon = option.icon;
+            const isActive = activeOption.id === option.id;
 
-          const hasValue =
-            Number.isFinite(optionValue) &&
-            optionValue !== 0;
+            const optionValue = Number(
+              adjustments[option.id] ?? 0
+            );
 
-          return (
-            <button
-              type="button"
-              key={option.id}
-              className={`adjustment-option ${
-                isActive ? "active" : ""
-              }`}
-              aria-pressed={isActive}
-              onClick={() => {
-                if (
-                  !isActive &&
-                  typeof onSelectAdjustment === "function"
-                ) {
-                  onSelectAdjustment(option.id);
-                }
-              }}
-            >
-              <span className="adjustment-option-icon">
-                <Icon size={22} strokeWidth={1.8} />
-              </span>
+            const hasValue =
+              Number.isFinite(optionValue) &&
+              optionValue !== 0;
 
-              <span className="adjustment-option-label">
-                {option.label}
-              </span>
-
-              <span
-                className={`adjustment-option-indicator ${
-                  hasValue ? "has-value" : ""
+            return (
+              <button
+                type="button"
+                key={option.id}
+                className={`adjustment-option ${
+                  isActive ? "active" : ""
                 }`}
-              />
-            </button>
-          );
-        })}
+                aria-pressed={isActive}
+                onClick={() => {
+                  if (
+                    !isActive &&
+                    typeof onSelectAdjustment === "function"
+                  ) {
+                    onSelectAdjustment(option.id);
+                  }
+                }}
+              >
+                <span className="adjustment-option-icon">
+                  <Icon size={22} strokeWidth={1.8} />
+                </span>
 
+                <span className="adjustment-option-label">
+                  {option.label}
+                </span>
+
+                <span
+                  className={`adjustment-option-indicator ${
+                    hasValue ? "has-value" : ""
+                  }`}
+                />
+              </button>
+            );
+          })}
+
+        </div>
       </div>
 
     </div>
