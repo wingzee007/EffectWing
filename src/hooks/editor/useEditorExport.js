@@ -61,8 +61,6 @@ const loadImage = (src, imageCache) => {
     image.addEventListener("load", handleLoad);
     image.addEventListener("error", handleError);
 
-    // Handle an image that completed between the initial
-    // cache check and listener registration.
     if (image.complete) {
       finish(image.naturalWidth > 0);
       return;
@@ -82,7 +80,6 @@ const createCacheKey = (value) => {
   try {
     return JSON.stringify(value ?? {});
   } catch {
-    // Do not allow malformed cache data to break export.
     return null;
   }
 };
@@ -418,6 +415,7 @@ export default function useEditorExport({
                   : 0;
 
             // TEXT BACKGROUND
+
             if (layer.backgroundEnabled && lines.length > 0) {
               const padding = 16;
 
@@ -542,6 +540,7 @@ export default function useEditorExport({
             }
 
             // TEXT OUTLINE AND SHADOW
+
             for (let index = 0; index < lines.length; index++) {
               const line = lines[index];
 
@@ -650,28 +649,19 @@ export default function useEditorExport({
             ? layer.effects
             : [];
 
-          const adjustments =
-            layer.adjustments &&
-            typeof layer.adjustments === "object" &&
-            !Array.isArray(layer.adjustments)
-              ? layer.adjustments
-              : {};
-
           const effectsKey = createCacheKey(effects);
-          const adjustmentsKey = createCacheKey(adjustments);
 
           const cached = processedCache.get(layer.id);
 
           let processedImage = null;
 
           // Reuse matching full-resolution results.
+
           if (
             effectsKey !== null &&
-            adjustmentsKey !== null &&
             cached?.processedImage &&
             cached.src === layer.src &&
             cached.effectsKey === effectsKey &&
-            cached.adjustmentsKey === adjustmentsKey &&
             cached.preview === false
           ) {
             processedImage = cached.processedImage;
@@ -680,7 +670,6 @@ export default function useEditorExport({
               processedImage = renderLayerWithEffects(
                 image,
                 effects,
-                adjustments,
                 {
                   preview: false
                 }
@@ -690,13 +679,11 @@ export default function useEditorExport({
                 processedImage = image;
               } else if (
                 effectsKey !== null &&
-                adjustmentsKey !== null &&
                 layer.id != null
               ) {
                 processedCache.set(layer.id, {
                   src: layer.src,
                   effectsKey,
-                  adjustmentsKey,
                   processedImage,
                   preview: false
                 });
@@ -742,6 +729,7 @@ export default function useEditorExport({
             layerWidth,
             layerHeight
           );
+
         } finally {
           context.restore();
         }

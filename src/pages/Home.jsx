@@ -29,14 +29,14 @@ function getProjectTimestamp(project) {
   return Number.isFinite(timestamp) ? timestamp : 0;
 }
 
-function Home({ onCreateProject, onViewAll, onOpenProject }) {
+function Home({
+  onCreateProject,
+  onViewAll,
+  onOpenProject
+}) {
   const [projects, setProjects] = useState([]);
   const [activeMenu, setActiveMenu] = useState(null);
   const [deletingProjectId, setDeletingProjectId] = useState(null);
-
-  // ========================================
-  // SAVE RECENT PROJECT METADATA
-  // ========================================
 
   const updateRecentStorage = (recentProjects) => {
     try {
@@ -48,10 +48,6 @@ function Home({ onCreateProject, onViewAll, onOpenProject }) {
       console.warn('Unable to update recent projects:', error);
     }
   };
-
-  // ========================================
-  // LOAD RECENT PROJECTS
-  // ========================================
 
   useEffect(() => {
     let cancelled = false;
@@ -98,10 +94,6 @@ function Home({ onCreateProject, onViewAll, onOpenProject }) {
     };
   }, []);
 
-  // ========================================
-  // OPEN PROJECT
-  // ========================================
-
   const handleProjectClick = (projectId) => {
     if (deletingProjectId) return;
 
@@ -111,10 +103,6 @@ function Home({ onCreateProject, onViewAll, onOpenProject }) {
       console.error('onOpenProject is missing!');
     }
   };
-
-  // ========================================
-  // DELETE PROJECT
-  // ========================================
 
   const handleDeleteProject = async (event, project) => {
     event.stopPropagation();
@@ -159,12 +147,7 @@ function Home({ onCreateProject, onViewAll, onOpenProject }) {
     }
   };
 
-  // ========================================
-  // KEYBOARD ACCESSIBILITY
-  // ========================================
-
   const handleProjectKeyDown = (event, projectId) => {
-    // Ignore keyboard events originating from nested buttons.
     if (event.target !== event.currentTarget) return;
 
     if (event.key === 'Enter' || event.key === ' ') {
@@ -173,14 +156,9 @@ function Home({ onCreateProject, onViewAll, onOpenProject }) {
     }
   };
 
-  // ========================================
-  // RENDER
-  // ========================================
-
   return (
     <div className="home-page">
 
-      {/* Header */}
       <header className="home-header">
         <h1>Latest projects</h1>
 
@@ -192,7 +170,6 @@ function Home({ onCreateProject, onViewAll, onOpenProject }) {
         </button>
       </header>
 
-      {/* Create New Project */}
       <button
         className="create-project-btn"
         onClick={onCreateProject}
@@ -204,7 +181,6 @@ function Home({ onCreateProject, onViewAll, onOpenProject }) {
         <span>Create New Project</span>
       </button>
 
-      {/* Recent Projects */}
       <section className="recent-projects">
 
         {projects.length > 0 ? (
@@ -310,7 +286,6 @@ function Home({ onCreateProject, onViewAll, onOpenProject }) {
 
       </section>
 
-      {/* Bottom Navigation */}
       <nav className="bottom-navigation">
 
         <button

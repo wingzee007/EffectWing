@@ -3,7 +3,6 @@ import { useEffect, useRef } from "react";
 import { renderLayerWithEffects } from "../../utils/effectsRenderer";
 
 const EMPTY_EFFECTS = [];
-const EMPTY_ADJUSTMENTS = {};
 const EMPTY_LAYERS = [];
 
 const PREVIEW_MAX_DIMENSION = 800;
@@ -45,8 +44,6 @@ const waitForImage = (image) => {
     image.addEventListener("load", handleLoad);
     image.addEventListener("error", handleError);
 
-    // Handle completion between the initial check
-    // and event listener registration.
     if (image.complete) {
       finish();
     }
@@ -545,18 +542,10 @@ const renderImageLayer = async ({
     ? layer.effects
     : EMPTY_EFFECTS;
 
-  const adjustments =
-    layer.adjustments &&
-    typeof layer.adjustments === "object" &&
-    !Array.isArray(layer.adjustments)
-      ? layer.adjustments
-      : EMPTY_ADJUSTMENTS;
-
   const cached = processedImageCache.get(layer.id);
 
   let processedImage = null;
   let effectsKey = null;
-  let adjustmentsKey = null;
 
   // ========================================
   // CHECK PROCESSED IMAGE CACHE
@@ -564,23 +553,18 @@ const renderImageLayer = async ({
 
   let cacheMatches = false;
 
-  if (
-    cached?.processedImage &&
-    cached.src === layer.src
-  ) {
-    if (
-      cached.effects === effects &&
-      cached.adjustments === adjustments
-    ) {
+ if (
+  cached?.processedImage &&
+  cached.src === layer.src &&
+  cached.preview === true
+) {
+    if (cached.effects === effects) {
       cacheMatches = true;
     } else {
       try {
         effectsKey = JSON.stringify(effects);
-        adjustmentsKey = JSON.stringify(adjustments);
 
-        cacheMatches =
-          cached.effectsKey === effectsKey &&
-          cached.adjustmentsKey === adjustmentsKey;
+        cacheMatches = cached.effectsKey === effectsKey;
       } catch {
         cacheMatches = false;
       }
@@ -590,17 +574,11 @@ const renderImageLayer = async ({
   if (cacheMatches) {
     processedImage = cached.processedImage;
 
-    // Refresh references for faster future cache checks.
-    if (
-      cached.effects !== effects ||
-      cached.adjustments !== adjustments
-    ) {
+    if (cached.effects !== effects) {
       processedImageCache.set(layer.id, {
         ...cached,
         effects,
-        adjustments,
-        effectsKey,
-        adjustmentsKey
+        effectsKey
       });
     }
   } else {
@@ -611,16 +589,13 @@ const renderImageLayer = async ({
     try {
       try {
         effectsKey = JSON.stringify(effects);
-        adjustmentsKey = JSON.stringify(adjustments);
       } catch {
         effectsKey = null;
-        adjustmentsKey = null;
       }
 
       processedImage = renderLayerWithEffects(
         image,
         effects,
-        adjustments,
         {
           preview: true,
           maxDimension: PREVIEW_MAX_DIMENSION
@@ -633,15 +608,12 @@ const renderImageLayer = async ({
         processedImage = image;
       } else if (
         layer.id != null &&
-        effectsKey !== null &&
-        adjustmentsKey !== null
+        effectsKey !== null
       ) {
         processedImageCache.set(layer.id, {
           src: layer.src,
           effects,
-          adjustments,
           effectsKey,
-          adjustmentsKey,
           processedImage,
           preview: true
         });
@@ -704,7 +676,6 @@ const useEditorCanvas = ({
   projectBackground,
   canvasWidth,
   canvasHeight,
-  isAdjustmentsOpen,
   isEffectsOpen,
   isExportOpen,
   imageCacheRef,
@@ -729,10 +700,6 @@ const useEditorCanvas = ({
       ? layers
       : EMPTY_LAYERS;
 
-    // ========================================
-    // CREATE RENDER TOKEN
-    // ========================================
-
     const previousRender = activeRenderRef.current;
 
     const renderToken = {
@@ -747,11 +714,9 @@ const useEditorCanvas = ({
       activeRenderRef.current !== renderToken;
 
     // ========================================
-    // GET SAFE STAGING CANVAS
+    // STAGING CANVAS
     // ========================================
 
-    // Never reuse a canvas while an earlier render
-    // may still be drawing into it.
     const stagingCanvas = previousRender?.running
       ? document.createElement("canvas")
       : stagingCanvasRef.current ||
@@ -776,8 +741,6 @@ const useEditorCanvas = ({
 
     context.clearRect(0, 0, width, height);
 
-    // Use safe cache instances even if a reference
-    // is temporarily unavailable.
     const imageCache =
       imageCacheRef?.current instanceof Map
         ? imageCacheRef.current
@@ -796,17 +759,12 @@ const useEditorCanvas = ({
       try {
         if (isCancelled()) return;
 
-        // PROJECT BACKGROUND
         if (projectBackground !== "transparent") {
           context.fillStyle =
             projectBackground || "#ffffff";
 
           context.fillRect(0, 0, width, height);
         }
-
-        // ========================================
-        // DRAW LAYERS IN ORDER
-        // ========================================
 
         for (const layer of currentLayers) {
           if (isCancelled()) return;
@@ -865,7 +823,7 @@ const useEditorCanvas = ({
         // COMMIT COMPLETED RENDER
         // ========================================
 
-       if (isCancelled()) return;
+        if (isCancelled()) return;
 
         const targetCanvas = canvasRef.current;
 
@@ -881,7 +839,7 @@ const useEditorCanvas = ({
 
         if (isCancelled()) return;
 
-        const visibleContext = canvas.getContext("2d");
+        const visibleContext = targetCanvas.getContext("2d");
 
         if (!visibleContext || isCancelled()) return;
 
@@ -914,11 +872,6 @@ const useEditorCanvas = ({
 
     return () => {
       renderToken.cancelled = true;
-
-      // Do not mark the render as finished here.
-      // Its asynchronous work may still be pending.
-      // The next render will therefore allocate a
-      // separate staging canvas when necessary.
     };
   }, [
     canvasRef,
@@ -926,7 +879,6 @@ const useEditorCanvas = ({
     projectBackground,
     canvasWidth,
     canvasHeight,
-    isAdjustmentsOpen,
     isEffectsOpen,
     isExportOpen,
     imageCacheRef,

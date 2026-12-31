@@ -88,7 +88,6 @@ function App() {
 
   const handleCreateProject = async (project) => {
     try {
-      // Load lightweight metadata only.
       const existingProjects =
         await getAllProjectMetadata();
 
@@ -175,7 +174,7 @@ function App() {
   };
 
   // ========================================
-  // RETURN TO HOME
+  // NAVIGATION
   // ========================================
 
   const handleBack = () => {

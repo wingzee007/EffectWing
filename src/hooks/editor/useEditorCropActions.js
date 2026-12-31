@@ -45,7 +45,6 @@ export default function useEditorCropActions({
   processedImageCacheRef
 }) {
   // Validate the selected layer without modifying it.
-  // Effects and adjustments remain untouched until Apply.
   const prepareLayerForCrop = useCallback(async () => {
     if (!Array.isArray(layers) || !selectedLayer) {
       return false;
@@ -169,8 +168,7 @@ export default function useEditorCropActions({
           y: newCenterY - newHeight / 2,
 
           // Cropping creates a new base image.
-          effects: [],
-          adjustments: {}
+          effects: []
         };
 
         return updatedLayers;

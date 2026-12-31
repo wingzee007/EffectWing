@@ -149,87 +149,6 @@ const getActiveEffects = (effects) => {
 };
 
 // ========================================
-// ADJUSTMENT VALIDATION
-// ========================================
-
-const getAdjustmentValue = (value) => {
-  const number = Number(value);
-
-  return Number.isFinite(number) ? number : 0;
-};
-
-const normalizeAdjustments = (adjustments) => {
-  if (
-    adjustments &&
-    typeof adjustments === "object" &&
-    !Array.isArray(adjustments)
-  ) {
-    return adjustments;
-  }
-
-  return {};
-};
-
-// ========================================
-// CREATE ADJUSTMENT EFFECTS
-// ========================================
-
-const createAdjustmentEffects = (adjustments) => {
-  const normalized = normalizeAdjustments(adjustments);
-
-  const exposure = getAdjustmentValue(normalized.exposure);
-  const brightness = getAdjustmentValue(normalized.brightness);
-  const contrast = getAdjustmentValue(normalized.contrast);
-  const saturation = getAdjustmentValue(normalized.saturation);
-
-  const effects = [];
-
-  if (exposure !== 0) {
-    effects.push({
-      type: "exposure-gamma",
-      settings: {
-        exposure,
-        gamma: 1
-      }
-    });
-  }
-
-  // Keep brightness and contrast separate
-  // to preserve their original processing order.
-  if (brightness !== 0) {
-    effects.push({
-      type: "brightness-contrast",
-      settings: {
-        brightness,
-        contrast: 0
-      }
-    });
-  }
-
-  if (contrast !== 0) {
-    effects.push({
-      type: "brightness-contrast",
-      settings: {
-        brightness: 0,
-        contrast
-      }
-    });
-  }
-
-  if (saturation !== 0) {
-    effects.push({
-      type: "saturation-vibrance",
-      settings: {
-        saturation,
-        vibrance: 0
-      }
-    });
-  }
-
-  return effects;
-};
-
-// ========================================
 // PIXEL EFFECT PROCESSING
 // ========================================
 
@@ -277,9 +196,7 @@ const applyPixelEffects = (canvas, effects) => {
 
     const pixels = imageData.data;
 
-    // One reusable buffer for the entire render.
     const output = new Float64Array(3);
-
     const effectCount = preparedEffects.length;
 
     for (let i = 0; i < pixels.length; i += 4) {
@@ -300,8 +217,6 @@ const applyPixelEffects = (canvas, effects) => {
         const nextG = output[1];
         const nextB = output[2];
 
-        // Ignore invalid output without corrupting
-        // the previous valid pixel values.
         if (
           !Number.isFinite(nextR) ||
           !Number.isFinite(nextG) ||
@@ -528,7 +443,6 @@ const getRenderDimensions = (
 export const renderLayerWithEffects = (
   image,
   effects = [],
-  adjustments = {},
   options = {}
 ) => {
   try {
@@ -596,20 +510,6 @@ export const renderLayerWithEffects = (
     const activeEffects = getActiveEffects(effects);
 
     // ====================================
-    // APPLY ADJUSTMENTS
-    // ====================================
-
-    const adjustmentEffects =
-      createAdjustmentEffects(adjustments);
-
-    if (adjustmentEffects.length > 0) {
-      canvas = applyPixelEffects(
-        canvas,
-        adjustmentEffects
-      );
-    }
-
-    // ====================================
     // APPLY USER EFFECTS IN ORDER
     // ====================================
 
@@ -618,8 +518,6 @@ export const renderLayerWithEffects = (
     while (effectIndex < activeEffects.length) {
       const effect = activeEffects[effectIndex];
 
-      // Consecutive pixel effects can share
-      // a single ImageData read/write pass.
       if (isPixelEffect(effect)) {
         const result = processPixelEffectBatch(
           canvas,
@@ -633,8 +531,6 @@ export const renderLayerWithEffects = (
         continue;
       }
 
-      // Non-pixel effects remain in their
-      // original position in the effect stack.
       const previousCanvas = canvas;
 
       try {

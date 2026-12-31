@@ -37,16 +37,7 @@ const createLayerSnapshot = (layers) => {
                   : effect.settings
             };
           })
-        : layer.effects,
-
-      // Copy adjustment values.
-      adjustments:
-        layer.adjustments &&
-        typeof layer.adjustments === "object"
-          ? Array.isArray(layer.adjustments)
-            ? [...layer.adjustments]
-            : { ...layer.adjustments }
-          : layer.adjustments
+        : layer.effects
     };
   });
 };

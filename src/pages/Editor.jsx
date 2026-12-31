@@ -4,8 +4,6 @@ import { useEffect, useRef, useState } from "react";
 import { saveProject } from "../utils/projectStorage";
 import CropTool from "../components/editor/CropTool";
 import TextPanel from "../components/editor/TextPanel";
-import AdjustmentsWorkspace from "../components/editor/AdjustmentsWorkspace";
-import useEditorAdjustments from "../hooks/editor/useEditorAdjustments";
 import useEditorCanvas from "../hooks/editor/useEditorCanvas";
 import useEditorTransform from "../hooks/editor/useEditorTransform";
 import useEditorCropActions from "../hooks/editor/useEditorCropActions";
@@ -15,6 +13,9 @@ import useEditorLayers from "../hooks/editor/useEditorLayers";
 import useEditorEffects from "../hooks/editor/useEditorEffects";
 import useEditorExport from "../hooks/editor/useEditorExport";
 import useEditorHistory from "../hooks/editor/useEditorHistory";
+import CompressionWorkspace from "../components/editor/CompressionWorkspace";
+import BackgroundRemover from "../components/editor/BackgroundRemover";
+
 
 import {
   ArrowLeft,
@@ -28,8 +29,9 @@ import {
   ZoomIn,
   ZoomOut,
   Maximize2,
-  SlidersHorizontal,
-  Sparkles
+  Sparkles,
+  Minimize2,
+  Scissors
 } from "lucide-react";
 
 import ImageLayerPanel from "../components/editor/ImageLayerPanel";
@@ -311,8 +313,9 @@ const canvasHeight =
 const [isImagePanelOpen, setIsImagePanelOpen] = useState(true);
 const [isEffectsOpen, setIsEffectsOpen] = useState(false);
 const [isCropOpen, setIsCropOpen] = useState(false);
-const [isAdjustmentsOpen, setIsAdjustmentsOpen] = useState(false);
 const [isExportOpen, setIsExportOpen] = useState(false);
+const [isCompressionOpen, setIsCompressionOpen] = useState(false);
+const [isBackgroundRemoverOpen, setIsBackgroundRemoverOpen] = useState(false);
 
 
 // ========================================
@@ -525,10 +528,8 @@ useEffect(() => {
 }, [
   isCropOpen,
   isEffectsOpen,
-  isAdjustmentsOpen,
   isExportOpen
 ]);
-
 
 
 // ========================================
@@ -552,23 +553,13 @@ const handleFileInputChange = (event) => {
   }
 };
 
-const {
-  activeAdjustment,
-  setActiveAdjustment,
-  handleUpdateAdjustment
-} = useEditorAdjustments({
-  setLayers,
-  selectedLayer
-});
 
-// Draw canvas
-  useEditorCanvas({
+useEditorCanvas({
   canvasRef,
   layers,
   projectBackground: project?.background,
   canvasWidth,
   canvasHeight,
-  isAdjustmentsOpen,
   isEffectsOpen,
   isExportOpen,
   imageCacheRef,
@@ -585,6 +576,22 @@ const activeLayer = layers.find(
 const selectedLayerData =
   layers.find((layer) => layer.id === selectedLayer) ||
   layers.find((layer) => layer.src) ||
+  null;
+
+  const selectedImageLayer =
+  layers.find(
+    (layer) =>
+      layer.id === selectedLayer &&
+      layer.type !== "text" &&
+      typeof layer.src === "string" &&
+      layer.src.length > 0
+  ) ||
+  layers.find(
+    (layer) =>
+      layer.type !== "text" &&
+      typeof layer.src === "string" &&
+      layer.src.length > 0
+  ) ||
   null;
 
 
@@ -664,6 +671,47 @@ const handleFitImage = () => {
 
     return next;
   });
+};
+
+const handleApplyBackgroundRemoval = ({ src, width, height }) => {
+  if (
+    !src ||
+    !selectedLayer ||
+    !Number.isFinite(width) ||
+    !Number.isFinite(height) ||
+    width <= 0 ||
+    height <= 0
+  ) {
+    return;
+  }
+
+  setLayers((previous) => {
+    const index = previous.findIndex(
+      (layer) => layer.id === selectedLayer
+    );
+
+    if (index === -1) return previous;
+
+    const layer = previous[index];
+
+    if (!layer || layer.type === "text") {
+      return previous;
+    }
+
+    const next = [...previous];
+
+    next[index] = {
+      ...layer,
+      src,
+      naturalWidth: width,
+      naturalHeight: height
+    };
+
+    return next;
+  });
+
+  processedImageCacheRef.current.delete(selectedLayer);
+  setIsBackgroundRemoverOpen(false);
 };
 
 
@@ -797,7 +845,26 @@ return (
 
     {/* WORKSPACES */}
 
-    {isCropOpen ? (
+{isBackgroundRemoverOpen ? (
+  <BackgroundRemover
+    imageSrc={selectedImageLayer?.src}
+    imageName={selectedImageLayer?.name || "Image"}
+    imageWidth={selectedImageLayer?.naturalWidth}
+    imageHeight={selectedImageLayer?.naturalHeight}
+    onClose={() => setIsBackgroundRemoverOpen(false)}
+    onApply={
+      selectedImageLayer
+        ? handleApplyBackgroundRemoval
+        : undefined
+    }
+  />
+) : isCompressionOpen ? (
+  <CompressionWorkspace
+    onClose={() => setIsCompressionOpen(false)}
+  />
+) : isCropOpen ? (
+
+    
       <CropTool
         layer={selectedLayerData}
         onApply={handleApplyCrop}
@@ -949,16 +1016,6 @@ return (
         </div>
       </div>
 
-    ) : isAdjustmentsOpen ? (
-  <AdjustmentsWorkspace
-    canvasContent={canvasStage}
-    adjustments={selectedLayerData?.adjustments || {}}
-    activeAdjustment={activeAdjustment}
-    onSelectAdjustment={setActiveAdjustment}
-    onChange={handleUpdateAdjustment}
-    onClose={() => setIsAdjustmentsOpen(false)}
-  />
-
     ) : (
 
       <>
@@ -1105,21 +1162,6 @@ return (
 
           <button
             type="button"
-            className={isAdjustmentsOpen ? "active" : ""}
-            onClick={() => {
-              setIsEffectsOpen(false);
-              setIsCropOpen(false);
-              setIsAdjustmentsOpen(true);
-            }}
-            disabled={!selectedLayerData?.src}
-            title="Adjust image"
-          >
-            <SlidersHorizontal size={21} />
-            <span>Adjust</span>
-          </button>
-
-          <button
-            type="button"
             onClick={handleAddText}
             title="Add a text layer"
           >
@@ -1145,6 +1187,37 @@ return (
           >
             <Download size={21} />
             <span>Export</span>
+          </button>
+
+          <button
+            type="button"
+            className={isCompressionOpen ? "active" : ""}
+            onClick={() => {
+              setIsCropOpen(false);
+              setIsEffectsOpen(false);
+              setIsExportOpen(false);
+              setIsCompressionOpen(true);
+            }}
+            title="Compress image"
+          >
+            <Minimize2 size={21} />
+            <span>Compress</span>
+          </button>
+
+          <button
+            type="button"
+            className={isBackgroundRemoverOpen ? "active" : ""}
+            onClick={() => {
+              setIsCropOpen(false);
+              setIsEffectsOpen(false);
+              setIsExportOpen(false);
+              setIsCompressionOpen(false);
+              setIsBackgroundRemoverOpen(true);
+            }}
+            title="Remove image background"
+          >
+            <Scissors size={21} />
+            <span>Remove BG</span>
           </button>
 
         </nav>

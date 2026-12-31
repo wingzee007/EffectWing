@@ -32,19 +32,6 @@ const cloneLayerEffects = (effects) => {
   });
 };
 
-const cloneLayerAdjustments = (adjustments) => {
-  if (
-    !adjustments ||
-    typeof adjustments !== "object"
-  ) {
-    return {};
-  }
-
-  return Array.isArray(adjustments)
-    ? [...adjustments]
-    : { ...adjustments };
-};
-
 export default function useEditorLayers({
   layers,
   selectedLayer,
@@ -200,10 +187,6 @@ export default function useEditorLayers({
 
         effects: cloneLayerEffects(
           sourceLayer.effects
-        ),
-
-        adjustments: cloneLayerAdjustments(
-          sourceLayer.adjustments
         )
       };
 

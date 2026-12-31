@@ -1,3 +1,4 @@
+
 import { useCallback } from "react";
 
 const MAX_CONCURRENT_IMPORTS = 3;
@@ -151,8 +152,7 @@ const createImageLayer = async (
       flipX: false,
       flipY: false,
 
-      effects: [],
-      adjustments: {}
+      effects: []
     };
   } catch (error) {
     console.error("Image import failed:", error);
